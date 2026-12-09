@@ -19,8 +19,6 @@ const MAX_BODY_SIZE = '15mb';
 const MAX_IMAGE_LENGTH = 10 * 1024 * 1024;
 const ORDER_RATE_WINDOW_MS = 10 * 60 * 1000;
 const ORDER_RATE_MAX = 10;
-const SHIPPING_FEE_RAW = Number(process.env.SHIPPING_FEE_TND);
-const SHIPPING_FEE_TND = Number.isFinite(SHIPPING_FEE_RAW) && SHIPPING_FEE_RAW >= 0 ? Math.round(SHIPPING_FEE_RAW * 100) / 100 : 8;
 const orderRateBuckets = new Map();
 
 // Basic security headers. A strict CSP is intentionally not imposed because
@@ -159,14 +157,6 @@ function sanitizeProductPayload(body) {
   const name = cleanText(body.name, 'Product name', 120, true);
   const price = Number(body.price);
   if (!Number.isFinite(price) || price <= 0 || price > 10000000) throw new Error('Price must be a positive valid amount.');
-  const promoPercent = body.promoPercent == null || body.promoPercent === '' ? 0 : Number(body.promoPercent);
-  if (!Number.isInteger(promoPercent) || promoPercent < 0 || promoPercent > 90) {
-    throw new Error('Promotion must be a whole percentage between 0 and 90.');
-  }
-  const stock = body.stock == null || body.stock === '' ? 1 : Number(body.stock);
-  if (!Number.isInteger(stock) || stock < 0 || stock > 100000) {
-    throw new Error('Single-item stock must be a whole number between 0 and 100000.');
-  }
 
   const sizesInput = body.sizes == null ? [] : body.sizes;
   const colorsInput = body.colors == null ? [] : body.colors;
@@ -196,8 +186,6 @@ function sanitizeProductPayload(body) {
   return {
     name,
     price,
-    promoPercent,
-    stock,
     category: cleanText(body.category == null ? 'Underground' : String(body.category), 'Category', 80, false) || 'Underground',
     description: cleanText(body.description == null ? '' : String(body.description), 'Description', 5000, false),
     sizes,
@@ -209,13 +197,6 @@ function sanitizeProductPayload(body) {
 function productToPublic(product) {
   const obj = product.toObject ? product.toObject() : { ...product };
   obj.sizes = normalizeSizes(obj.sizes);
-  obj.stock = Number.isInteger(Number(obj.stock)) && Number(obj.stock) >= 0 ? Number(obj.stock) : 1;
-  obj.promoPercent = Number.isInteger(Number(obj.promoPercent)) && Number(obj.promoPercent) >= 0 && Number(obj.promoPercent) <= 90
-    ? Number(obj.promoPercent) : 0;
-  obj.salePrice = obj.promoPercent > 0
-    ? Math.round((Number(obj.price) * (100 - obj.promoPercent) / 100) * 100) / 100
-    : Number(obj.price);
-  obj.isOnSale = obj.promoPercent > 0;
   obj.images = Array.isArray(obj.images) ? obj.images.map((image) => {
     try { return cleanImageSource(image, 'Product image'); } catch (_) { return ''; }
   }).filter(Boolean) : [];
@@ -224,13 +205,9 @@ function productToPublic(product) {
     try { safeImage = cleanImageSource(color.image, 'Color image'); } catch (_) { /* hide invalid legacy image URLs */ }
     return { ...color, image: safeImage, availability: Number(color.stock) > 0 ? 'In Stock' : 'Sold Out' };
   }) : [];
-  const hasSizeVariants = obj.sizes.length > 0;
-  const hasColorVariants = obj.colors.length > 0;
-  const sizeAvailable = hasSizeVariants ? obj.sizes.some((size) => size.stock > 0) : true;
-  const colorAvailable = hasColorVariants ? obj.colors.some((color) => color.stock > 0) : true;
-  obj.hasStock = (hasSizeVariants || hasColorVariants)
-    ? sizeAvailable && colorAvailable
-    : obj.stock > 0;
+  const sizeAvailable = obj.sizes.length ? obj.sizes.some((size) => size.stock > 0) : true;
+  const colorAvailable = obj.colors.length ? obj.colors.some((color) => color.stock > 0) : true;
+  obj.hasStock = sizeAvailable && colorAvailable;
   return obj;
 }
 
@@ -292,13 +269,6 @@ mongoose.connect(DB_URL, { serverSelectionTimeoutMS: 15000 })
         await doc.save();
       }
       if (legacyDocs.length) console.log(`Migrated legacy sizes on ${legacyDocs.length} product(s).`);
-      // Legacy products without variant selectors were effectively unlimited.
-      // Give them one conservative unit so they cannot be oversold indefinitely.
-      const stockMigration = await Product.updateMany(
-        { stock: { $exists: false } },
-        { $set: { stock: 1 } }
-      );
-      if (stockMigration.modifiedCount) console.log(`Initialised single-item stock on ${stockMigration.modifiedCount} legacy product(s).`);
     } catch (migrationError) {
       console.error('Legacy size migration failed:', migrationError.message);
     }
@@ -325,9 +295,6 @@ const colorVariantSchema = new mongoose.Schema({
 const productSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 120 },
   price: { type: Number, required: true, min: 0.001, max: 10000000 },
-  promoPercent: { type: Number, min: 0, max: 90, default: 0 },
-  // Used only when a product has no size or colour variants (e.g. One Size).
-  stock: { type: Number, min: 0, max: 100000, default: 1 },
   description: { type: String, default: '', maxlength: 5000 },
   // Mixed retains compatibility with old string-size records during migration.
   sizes: { type: [mongoose.Schema.Types.Mixed], default: [] },
@@ -346,9 +313,6 @@ const orderSchema = new mongoose.Schema({
   productName: { type: String, required: true, maxlength: 120 },
   size: { type: String, required: true, maxlength: 24 },
   colorName: { type: String, default: '', maxlength: 50 },
-  productSubtotal: { type: Number, min: 0 },
-  shippingFee: { type: Number, min: 0, default: 0 },
-  deliveredAt: { type: Date },
   totalPrice: { type: Number, required: true, min: 0.001 },
   status: { type: String, enum: ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'], default: 'Pending' },
   stockTracked: { type: Boolean, default: false },
@@ -366,14 +330,6 @@ const bannerSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 }, { strict: true, versionKey: false });
 
-const expenseSchema = new mongoose.Schema({
-  title: { type: String, required: true, trim: true, maxlength: 120 },
-  category: { type: String, enum: ['Stock / Production', 'Delivery', 'Advertising', 'Packaging', 'Operations', 'Other'], default: 'Other' },
-  amount: { type: Number, required: true, min: 0.01, max: 100000000 },
-  note: { type: String, default: '', maxlength: 500 },
-  createdAt: { type: Date, default: Date.now }
-}, { strict: true, versionKey: false });
-
 const pushSubscriptionSchema = new mongoose.Schema({
   endpoint: { type: String, required: true, unique: true },
   keys: {
@@ -388,7 +344,6 @@ const pushSubscriptionSchema = new mongoose.Schema({
 const Product = mongoose.model('Product', productSchema);
 const Order = mongoose.model('Order', orderSchema);
 const Banner = mongoose.model('Banner', bannerSchema);
-const Expense = mongoose.model('Expense', expenseSchema);
 const PushSubscription = mongoose.model('PushSubscription', pushSubscriptionSchema);
 
 // Move stock for an order inside the caller's MongoDB transaction.
@@ -430,18 +385,6 @@ async function adjustInventoryForOrder(order, direction, session) {
     product.markModified('sizes');
   }
   if (colorIndex >= 0) colors[colorIndex].stock = currentColorStock + direction;
-
-  // Products with no size or colour selectors use the product-level stock.
-  if (!sizes.length && colorIndex < 0) {
-    const currentStock = Number(product.stock);
-    if (!Number.isInteger(currentStock) || currentStock < 0) return false;
-    if (direction < 0 && currentStock <= 0) {
-      const error = new Error('This product is sold out.');
-      error.statusCode = 409;
-      throw error;
-    }
-    product.stock = currentStock + direction;
-  }
   await product.save({ session });
   return true;
 }
@@ -463,45 +406,14 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT.startsWith('mailto:')
   console.log('Web Push not configured; add VAPID keys and a mailto: subject to Render.');
 }
 
-async function deliverPushToAll(payload) {
-  const subscriptions = await PushSubscription.find().lean();
-  if (!subscriptions.length) return { total: 0, sent: 0, failed: 0 };
-
-  const results = await Promise.allSettled(subscriptions.map(async (saved) => {
-    try {
-      await webpush.sendNotification(
-        { endpoint: saved.endpoint, keys: saved.keys },
-        JSON.stringify(payload),
-        { TTL: 86400, urgency: 'high' }
-      );
-      return true;
-    } catch (error) {
-      if (error.statusCode === 404 || error.statusCode === 410) {
-        await PushSubscription.deleteOne({ _id: saved._id });
-      }
-      throw error;
-    }
-  }));
-
-  const sent = results.filter((result) => result.status === 'fulfilled').length;
-  const failures = results
-    .filter((result) => result.status === 'rejected')
-    .map((result) => ({
-      statusCode: Number(result.reason && result.reason.statusCode) || null,
-      message: String(result.reason && result.reason.message || 'Push provider rejected the request').slice(0, 180)
-    }));
-  return { total: subscriptions.length, sent, failed: subscriptions.length - sent, failures };
-}
-
 async function sendNewOrderPush(order) {
-  if (!pushConfigured) {
-    console.warn('Order saved, but push was skipped: VAPID keys are not configured.');
-    return;
-  }
+  if (!pushConfigured) return;
   try {
+    const subscriptions = await PushSubscription.find().lean();
+    if (!subscriptions.length) return;
     const orderId = String(order._id);
     const shortId = orderId.slice(-6).toUpperCase();
-    const stats = await deliverPushToAll({
+    const payload = JSON.stringify({
       title: 'VAL10 — New Order',
       body: `Order #${shortId} · ${order.productName} · ${order.totalPrice} TND`,
       icon: '/icons/valio-192.png',
@@ -510,8 +422,16 @@ async function sendNewOrderPush(order) {
       orderId,
       url: `/admin?section=orders&orderId=${encodeURIComponent(orderId)}`
     });
-    if (!stats.total) console.warn('Order saved, but there are no registered push devices.');
-    else console.log(`Order push accepted by provider for ${stats.sent}/${stats.total} device(s); ${stats.failed} failed.`);
+    const results = await Promise.allSettled(subscriptions.map(async (saved) => {
+      try {
+        await webpush.sendNotification({ endpoint: saved.endpoint, keys: saved.keys }, payload, { TTL: 86400, urgency: 'high' });
+      } catch (error) {
+        if (error.statusCode === 404 || error.statusCode === 410) await PushSubscription.deleteOne({ _id: saved._id });
+        throw error;
+      }
+    }));
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    if (failed) console.warn(`Web Push delivery failed for ${failed}/${subscriptions.length} device(s).`);
   } catch (error) {
     // The saved order is never rolled back because a push provider is unavailable.
     console.error('Web Push delivery error:', error.message);
@@ -576,8 +496,7 @@ app.get('/api/storefront-settings', (req, res) => {
   res.json({
     instagram: externalUrl(process.env.STORE_INSTAGRAM_URL),
     tiktok: externalUrl(process.env.STORE_TIKTOK_URL),
-    contactEmail: email,
-    shippingFee: SHIPPING_FEE_TND
+    contactEmail: email
   });
 });
 
@@ -585,7 +504,7 @@ app.get('/api/orders/:id', async (req, res) => {
   if (!requireValidObjectId(req.params.id, res)) return;
   try {
     const order = await Order.findById(req.params.id)
-      .select('_id productName size colorName productSubtotal shippingFee totalPrice createdAt')
+      .select('_id productName size colorName totalPrice createdAt')
       .lean();
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     res.json(order);
@@ -632,16 +551,6 @@ app.put('/admin/api/products/:id', requireSameOrigin, async (req, res) => {
     }).select('size colorIndex colorName').lean();
 
     for (const order of activeOrders) {
-      if (order.size === 'One Size' && payload.sizes.length) {
-        const error = new Error('Cannot add size variants while an active One Size order is using this product. Finish or cancel the order first.');
-        error.statusCode = 409;
-        throw error;
-      }
-      if (Number(order.colorIndex) < 0 && payload.colors.length) {
-        const error = new Error('Cannot add colour variants while an active order without a colour is using this product. Finish or cancel the order first.');
-        error.statusCode = 409;
-        throw error;
-      }
       if (order.size && order.size !== 'One Size' && !payload.sizes.some((variant) => variant.size === order.size)) {
         const error = new Error(`Cannot remove size ${order.size} while an active order is using it.`);
         error.statusCode = 409;
@@ -713,111 +622,6 @@ app.patch('/admin/api/products/:id/stock', requireSameOrigin, async (req, res) =
   }
 });
 
-app.get('/admin/api/analytics', async (req, res) => {
-  try {
-    const range = ['today', '7d', '30d', 'all'].includes(String(req.query.range)) ? String(req.query.range) : '30d';
-    const now = new Date();
-    const days = range === 'today' ? 1 : range === '7d' ? 7 : range === '30d' ? 30 : null;
-    const match = {};
-    let periodStart = null;
-    if (range === 'today') {
-      const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-      periodStart = new Date(`${localDate}T00:00:00+01:00`);
-      match.createdAt = { $gte: periodStart };
-    } else if (days) {
-      periodStart = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-      match.createdAt = { $gte: periodStart };
-    }
-
-    // Sales are counted on the date the cash-on-delivery order was marked Delivered.
-    // Older orders without deliveredAt fall back to createdAt for historical continuity.
-    const collectedMatch = { status: 'Delivered' };
-    if (periodStart) collectedMatch.$expr = { $gte: [{ $ifNull: ['$deliveredAt', '$createdAt'] }, periodStart] };
-
-    const [totalsRows, collectedRows, trendRows, topRows, productsCount, expenseRows] = await Promise.all([
-      Order.aggregate([
-        { $match: match },
-        { $group: {
-          _id: null,
-          totalOrders: { $sum: 1 },
-          pendingOrders: { $sum: { $cond: [{ $eq: ['$status', 'Pending'] }, 1, 0] } },
-          confirmedOrders: { $sum: { $cond: [{ $eq: ['$status', 'Confirmed'] }, 1, 0] } },
-          shippedOrders: { $sum: { $cond: [{ $eq: ['$status', 'Shipped'] }, 1, 0] } },
-          cancelledOrders: { $sum: { $cond: [{ $eq: ['$status', 'Cancelled'] }, 1, 0] } },
-          openOrderValue: { $sum: { $cond: [{ $in: ['$status', ['Pending', 'Confirmed', 'Shipped']] }, '$totalPrice', 0] } },
-          cancelledValue: { $sum: { $cond: [{ $eq: ['$status', 'Cancelled'] }, '$totalPrice', 0] } }
-        } }
-      ]),
-      Order.aggregate([
-        { $match: collectedMatch },
-        { $group: {
-          _id: null,
-          deliveredOrders: { $sum: 1 },
-          collectedRevenue: { $sum: '$totalPrice' },
-          productRevenue: { $sum: { $ifNull: ['$productSubtotal', '$totalPrice'] } },
-          shippingCollected: { $sum: { $ifNull: ['$shippingFee', 0] } }
-        } }
-      ]),
-      Order.aggregate([
-        { $match: collectedMatch },
-        { $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: { $ifNull: ['$deliveredAt', '$createdAt'] }, timezone: 'Africa/Tunis' } },
-          revenue: { $sum: '$totalPrice' },
-          orders: { $sum: 1 }
-        } },
-        { $sort: { _id: -1 } },
-        { $limit: range === 'all' ? 30 : 31 },
-        { $sort: { _id: 1 } }
-      ]),
-      Order.aggregate([
-        { $match: collectedMatch },
-        { $group: { _id: '$productName', orders: { $sum: 1 }, revenue: { $sum: '$totalPrice' } } },
-        { $sort: { orders: -1, revenue: -1 } },
-        { $limit: 5 }
-      ]),
-      Product.countDocuments(),
-      Expense.aggregate([
-        { $match: match },
-        { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }
-      ])
-    ]);
-
-    const totals = totalsRows[0] || {};
-    const collected = collectedRows[0] || {};
-    const expenseTotals = expenseRows[0] || {};
-    const expenseTotal = Number(expenseTotals.total || 0);
-    const collectedRevenue = Number(collected.collectedRevenue || 0);
-    const deliveredOrders = Number(collected.deliveredOrders || 0);
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({
-      range,
-      currency: 'TND',
-      shippingFee: SHIPPING_FEE_TND,
-      productsCount,
-      totalOrders: Number(totals.totalOrders || 0),
-      deliveredOrders,
-      pendingOrders: Number(totals.pendingOrders || 0),
-      confirmedOrders: Number(totals.confirmedOrders || 0),
-      shippedOrders: Number(totals.shippedOrders || 0),
-      cancelledOrders: Number(totals.cancelledOrders || 0),
-      collectedRevenue,
-      productRevenue: Number(collected.productRevenue || 0),
-      shippingCollected: Number(collected.shippingCollected || 0),
-      openOrderValue: Number(totals.openOrderValue || 0),
-      cancelledValue: Number(totals.cancelledValue || 0),
-      expenseTotal,
-      expenseCount: Number(expenseTotals.count || 0),
-      netAfterExpenses: collectedRevenue - expenseTotal,
-      averageOrderValue: deliveredOrders ? collectedRevenue / deliveredOrders : 0,
-      salesTrend: trendRows.map(row => ({ date: row._id, revenue: Number(row.revenue || 0), orders: Number(row.orders || 0) })),
-      bestSellers: topRows.map(row => ({ name: row._id || 'Unknown product', orders: Number(row.orders || 0), revenue: Number(row.revenue || 0) }))
-    });
-  } catch (error) {
-    console.error('Admin analytics failed:', error.message);
-    res.status(500).json({ error: 'Unable to calculate store analytics.' });
-  }
-});
-
 app.get('/admin/api/orders', async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query, 500);
@@ -870,8 +674,6 @@ app.put('/admin/api/orders/:id', requireSameOrigin, async (req, res) => {
       }
 
       order.status = status;
-      if (status === 'Delivered') order.deliveredAt = order.deliveredAt || new Date();
-      else order.deliveredAt = undefined;
       await order.save({ session });
       updatedOrder = order;
     });
@@ -941,82 +743,12 @@ app.post('/admin/api/banner', requireSameOrigin, async (req, res) => {
   }
 });
 
-app.get('/admin/api/expenses', async (req, res) => {
-  try {
-    const { page, limit, skip } = parsePagination(req.query, 200);
-    const [expenses, total] = await Promise.all([
-      Expense.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
-      Expense.countDocuments()
-    ]);
-    res.json({ expenses, total, page, limit });
-  } catch (error) {
-    console.error('Admin GET expenses failed:', error.message);
-    res.status(500).json({ error: 'Unable to load expenses.' });
-  }
-});
-
-app.post('/admin/api/expenses', requireSameOrigin, async (req, res) => {
-  try {
-    const title = cleanText(req.body && req.body.title, 'Expense title', 120, true);
-    const category = cleanText(req.body && req.body.category || 'Other', 'Expense category', 40, true);
-    const allowedCategories = ['Stock / Production', 'Delivery', 'Advertising', 'Packaging', 'Operations', 'Other'];
-    if (!allowedCategories.includes(category)) return res.status(400).json({ error: 'Choose a valid expense category.' });
-    const amount = Number(req.body && req.body.amount);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return res.status(400).json({ error: 'Enter a valid expense amount greater than zero.' });
-    const note = cleanText(req.body && req.body.note || '', 'Expense note', 500, false);
-    const expense = await Expense.create({ title, category, amount: Math.round(amount * 100) / 100, note });
-    res.status(201).json(expense);
-  } catch (error) {
-    res.status(400).json({ error: error.message || 'Unable to save expense.' });
-  }
-});
-
-app.delete('/admin/api/expenses/:id', requireSameOrigin, async (req, res) => {
-  if (!requireValidObjectId(req.params.id, res)) return;
-  try {
-    const result = await Expense.findByIdAndDelete(req.params.id);
-    if (!result) return res.status(404).json({ error: 'Expense not found.' });
-    res.json({ ok: true });
-  } catch (error) {
-    console.error('Admin delete expense failed:', error.message);
-    res.status(500).json({ error: 'Unable to delete expense.' });
-  }
-});
-
 app.get('/admin/api/push/config', async (req, res) => {
   try {
     const subscriptionCount = await PushSubscription.countDocuments();
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({
-      configured: pushConfigured,
-      publicKey: pushConfigured ? VAPID_PUBLIC_KEY : null,
-      subscriptionCount,
-      subjectConfigured: VAPID_SUBJECT.startsWith('mailto:')
-    });
+    res.json({ configured: pushConfigured, publicKey: pushConfigured ? VAPID_PUBLIC_KEY : null, subscriptionCount });
   } catch (_) {
     res.status(500).json({ error: 'Unable to read notification settings.' });
-  }
-});
-
-app.post('/admin/api/push/test', requireSameOrigin, async (req, res) => {
-  if (!pushConfigured) return res.status(503).json({ error: 'Push is not configured. Add all three VAPID environment variables in Render.' });
-  try {
-    const stats = await deliverPushToAll({
-      title: 'VAL10 — Test Notification',
-      body: 'Your VAL10 order notifications are working on this device.',
-      icon: '/icons/valio-192.png',
-      badge: '/icons/valio-96.png',
-      tag: `val10-test-${Date.now()}`,
-      url: '/admin?section=orders'
-    });
-    if (!stats.total) return res.status(409).json({ error: 'No device is subscribed yet. Enable order alerts on your phone first.', ...stats });
-    if (!stats.sent) return res.status(502).json({ error: 'Push provider rejected the notification. Check the failure status codes and confirm the VAPID key pair has not changed.', ...stats });
-    res.json({ ok: true, ...stats, message: stats.failed
-      ? `Push accepted for ${stats.sent} of ${stats.total} device(s); ${stats.failed} failed.`
-      : `Push accepted for all ${stats.sent} subscribed device(s).` });
-  } catch (error) {
-    console.error('Test push failed:', error.message);
-    res.status(502).json({ error: 'Test push could not be sent. Check Render logs.', detail: error.message });
   }
 });
 
@@ -1124,24 +856,12 @@ app.post('/api/orders', rateLimitOrders, async (req, res) => {
         arrayFilters.push({ 'selectedSize.size': selectedSize, 'selectedSize.stock': { $gt: 0 } });
       }
 
-      if (!sizes.length && !colors.length) {
-        filter.stock = { $gt: 0 };
-        update.$inc.stock = -1;
-      }
-
       if (Object.keys(update.$inc).length) {
         const options = { new: true, session };
         if (arrayFilters.length) options.arrayFilters = arrayFilters;
         const updated = await Product.findOneAndUpdate(filter, update, options);
-        if (!updated) { const error = new Error('This item or selected variant just sold out. Please refresh and choose another.'); error.statusCode = 409; throw error; }
+        if (!updated) { const error = new Error('This variant just sold out. Please refresh and choose another.'); error.statusCode = 409; throw error; }
       }
-
-      const promoPercent = Number.isInteger(Number(product.promoPercent)) ? Number(product.promoPercent) : 0;
-      const chargedPrice = promoPercent > 0
-        ? Math.round((Number(product.price) * (100 - promoPercent) / 100) * 100) / 100
-        : Number(product.price);
-      const shippingFee = SHIPPING_FEE_TND;
-      const orderTotal = Math.round((chargedPrice + shippingFee) * 100) / 100;
 
       order = new Order({
         customerName,
@@ -1152,12 +872,10 @@ app.post('/api/orders', rateLimitOrders, async (req, res) => {
         productName: product.name,
         size: selectedSize,
         colorName: selectedColor ? selectedColor.name : '',
-        productSubtotal: chargedPrice,
-        shippingFee,
-        totalPrice: orderTotal,
+        totalPrice: product.price,
         status: 'Pending',
-        stockTracked: true,
-        stockReserved: true
+        stockTracked: Boolean(colors.length || sizes.length),
+        stockReserved: Boolean(colors.length || sizes.length)
       });
       await order.save({ session });
     });
@@ -1174,7 +892,7 @@ app.post('/api/orders', rateLimitOrders, async (req, res) => {
 
   // Send after the transaction committed; provider failure must not affect checkout.
   sendNewOrderPush(order).catch((error) => console.error('Unexpected push error:', error.message));
-  return res.status(201).json({ _id: order._id, status: order.status, productName: order.productName, productSubtotal: order.productSubtotal, shippingFee: order.shippingFee, totalPrice: order.totalPrice });
+  return res.status(201).json({ _id: order._id, status: order.status, productName: order.productName, totalPrice: order.totalPrice });
 });
 
 // ─── HTML routes / static assets ────────────────────────────────────────────────
