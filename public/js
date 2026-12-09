@@ -1,0 +1,203 @@
+(() => {
+  'use strict';
+
+  const reduced = matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  );
+
+  const desktop = matchMedia(
+    '(hover: hover) and (pointer: fine)'
+  );
+
+  function initPremium() {
+    const nav = document.querySelector('.valio-nav');
+
+    function updateNav() {
+      nav?.classList.toggle(
+        'is-scrolled',
+        window.scrollY > 40
+      );
+    }
+
+    updateNav();
+
+    window.addEventListener(
+      'scroll',
+      updateNav,
+      { passive: true }
+    );
+
+    /* Observe animated monograms */
+
+    const logos = document.querySelectorAll(
+      '.valio-signature'
+    );
+
+    const visibleLogos = new Set();
+
+    function updateLogos() {
+      logos.forEach(logo => {
+        const active =
+          visibleLogos.has(logo) &&
+          !document.hidden &&
+          !reduced.matches;
+
+        logo.classList.toggle('is-visible', active);
+      });
+    }
+
+    if ('IntersectionObserver' in window) {
+      const logoObserver = new IntersectionObserver(
+        entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              visibleLogos.add(entry.target);
+            } else {
+              visibleLogos.delete(entry.target);
+            }
+          });
+
+          updateLogos();
+        },
+        { threshold: .15 }
+      );
+
+      logos.forEach(logo => logoObserver.observe(logo));
+    } else {
+      logos.forEach(logo => visibleLogos.add(logo));
+    }
+
+    document.addEventListener(
+      'visibilitychange',
+      updateLogos
+    );
+
+    reduced.addEventListener?.('change', updateLogos);
+
+    updateLogos();
+
+    /* Editorial reveal */
+
+    let revealObserver;
+
+    if (!reduced.matches &&
+        'IntersectionObserver' in window) {
+
+      document.documentElement.classList.add(
+        'valio-motion'
+      );
+
+      revealObserver = new IntersectionObserver(
+        entries => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+
+            entry.target.classList.add(
+              'is-revealed'
+            );
+
+            revealObserver.unobserve(entry.target);
+          });
+        },
+        {
+          threshold: .08,
+          rootMargin: '0px 0px 25px 0px'
+        }
+      );
+    }
+
+    window.valioObserve = function(root = document) {
+      root.querySelectorAll(
+        '.valio-reveal:not(.is-revealed)'
+      ).forEach(el => {
+        if (revealObserver && !reduced.matches) {
+          revealObserver.observe(el);
+        } else {
+          el.classList.add('is-revealed');
+        }
+      });
+    };
+
+    window.valioObserve();
+
+    reduced.addEventListener?.('change', () => {
+      if (reduced.matches) {
+        document.documentElement.classList.remove(
+          'valio-motion'
+        );
+
+        document.querySelectorAll('.valio-reveal')
+          .forEach(el => {
+            el.classList.add('is-revealed');
+          });
+      }
+    });
+
+    /* Restrained magnetic interaction */
+
+    document.querySelectorAll(
+      '[data-valio-magnetic]'
+    ).forEach(el => {
+
+      function reset() {
+        el.style.setProperty('--mag-x', '0px');
+        el.style.setProperty('--mag-y', '0px');
+      }
+
+      el.addEventListener('pointermove', e => {
+        if (reduced.matches ||
+            !desktop.matches ||
+            el.disabled) {
+          reset();
+          return;
+        }
+
+        const rect = el.getBoundingClientRect();
+
+        const x = (e.clientX - rect.left -
+          rect.width / 2) * .06;
+
+        const y = (e.clientY - rect.top -
+          rect.height / 2) * .06;
+
+        const limit = n =>
+          Math.max(-5, Math.min(5, n));
+
+        el.style.setProperty(
+          '--mag-x', `${limit(x)}px`
+        );
+
+        el.style.setProperty(
+          '--mag-y', `${limit(y)}px`
+        );
+      });
+
+      el.addEventListener('pointerleave', reset);
+      el.addEventListener('blur', reset);
+    });
+
+    /* Page entrance */
+
+    if (!reduced.matches) {
+      const main = document.querySelector('main');
+
+      main?.classList.add('valio-page-enter');
+
+      window.addEventListener('pageshow', e => {
+        if (e.persisted) {
+          main?.classList.remove('valio-page-enter');
+        }
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener(
+      'DOMContentLoaded',
+      initPremium,
+      { once: true }
+    );
+  } else {
+    initPremium();
+  }
+})();
