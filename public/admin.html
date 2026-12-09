@@ -472,7 +472,11 @@ textarea { resize: vertical; min-height: 72px; }
             <div><label for="f-discount">Discount (%)</label><input id="f-discount" type="number" min="0" max="99.999" step="0.001" placeholder="13.125" oninput="applyDiscountPercent()"></div>
           </div>
           <div id="promo-preview" aria-live="polite"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
           <button type="button" class="btn" onclick="clearPromo()">Remove promotion</button>
+          <button type="button" class="btn btn-primary" id="save-promotion-btn" onclick="savePromotion()" hidden>Save promotion</button>
+          </div>
+          <p id="promo-save-status" role="status" aria-live="polite" style="font-size:.85rem;line-height:1.5;overflow-wrap:anywhere"></p>
         </div>
         <div class="form-group full">
           <div class="modal-section-label">Product photos / Gallery</div>
@@ -531,7 +535,7 @@ textarea { resize: vertical; min-height: 72px; }
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" onclick="saveProduct()">
+      <button type="button" class="btn btn-primary" id="save-product-btn" onclick="saveProduct()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
         Save Product
       </button>
@@ -720,6 +724,8 @@ function openEditModal(id) {
   document.getElementById('modal-title').textContent = 'EDIT PRODUCT';
   clearForm();
   document.getElementById('edit-product-id').value  = id;
+  document.getElementById('save-promotion-btn').hidden = false;
+  document.getElementById('save-promotion-btn').style.display = 'inline-flex';
   document.getElementById('f-name').value           = p.name        || '';
   document.getElementById('f-price').value          = p.price       || '';
   document.getElementById('f-sale').value = p.salePrice ?? '';
@@ -749,11 +755,15 @@ function openEditModal(id) {
 }
 
 function closeModal() {
+  if (productSaveBusy) return;
   document.getElementById('product-modal').classList.remove('open');
   editingId = null;
 }
 
 function clearForm() {
+  document.getElementById('save-promotion-btn').hidden = true;
+  document.getElementById('save-promotion-btn').style.display = 'none';
+  setPromoStatus('');
   ['f-name','f-price','f-sale','f-discount','f-category','f-description','edit-product-id'].forEach(id => {
     document.getElementById(id).value = '';
   });
@@ -991,6 +1001,7 @@ document.getElementById('gallery-input').addEventListener('change',async e=>{
   finally{pendingImages--;}
 });
 function updatePromoPreview(fromPercent=false) {
+  setPromoStatus('');
   const base=Number(document.getElementById('f-price').value);
   const saleField=document.getElementById('f-sale');
   const sale=Number(saleField.value);
@@ -1013,8 +1024,71 @@ function applyDiscountPercent(){
 }
 function clearPromo(){document.getElementById('f-sale').value='';updatePromoPreview();}
 
+/* Promotion save and verified response */
+let productSaveBusy = false;
+function setPromoStatus(message, error = false) {
+  const el = document.getElementById('promo-save-status');
+  el.textContent = message;
+  el.style.color = error ? 'var(--accent2)' : 'var(--accent)';
+}
+function setProductSaveBusy(busy) {
+  productSaveBusy = busy;
+  document.getElementById('save-product-btn').disabled = busy;
+  document.getElementById('save-promotion-btn').disabled = busy;
+}
+function readPricing() {
+  const price = Number(document.getElementById('f-price').value);
+  const raw = document.getElementById('f-sale').value;
+  const salePrice = raw === '' ? null : Number(raw);
+  const valid = n => Number.isFinite(n) && n >= .001 && n <= 10000000 && Math.abs(n*1000-Math.round(n*1000)) < .00001;
+  if (!valid(price) || (salePrice !== null && (!valid(salePrice) || salePrice >= price))) {
+    throw new Error('Enter a valid regular price and a lower sale price (max 3 decimals).');
+  }
+  return {price,salePrice};
+}
+async function productSaveRequest(url, method, payload) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const res = await fetch(url, {method, credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:controller.signal});
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) throw new Error('Admin authentication expired. Reload and sign in again.');
+    if (res.status === 403) throw new Error(data?.error || 'Request blocked. Open the admin on the official HTTPS website.');
+    if (res.status === 404 && method === 'PATCH') throw new Error('Pricing API unavailable. Deploy the updated server.js and admin.html together.');
+    if (!res.ok) throw new Error(data?.error || `Save failed (HTTP ${res.status}).`);
+    if (!data || !data._id || !Object.prototype.hasOwnProperty.call(data, 'salePrice')) throw new Error('The server did not confirm promotion support. Deploy the updated server.js, then reload the product before retrying.');
+    if (Number(data.price) !== payload.price || (data.salePrice == null ? null : Number(data.salePrice)) !== payload.salePrice) throw new Error('The saved price does not match the requested price. Reload the product and check the server version.');
+    return data;
+  } finally { clearTimeout(timer); }
+}
+async function savePromotion() {
+  if (productSaveBusy) return;
+  const id = document.getElementById('edit-product-id').value;
+  if (!id) { setPromoStatus('Save the new product first.', true); return; }
+  let pricing;
+  try { pricing = readPricing(); } catch (err) { setPromoStatus(err.message,true); return; }
+  setProductSaveBusy(true);
+  setPromoStatus('Saving promotion…');
+  try {
+    const updated = await productSaveRequest(`${API}/products/${encodeURIComponent(id)}/pricing`, 'PATCH', pricing);
+    const index = allProducts.findIndex(p => p._id === id);
+    if (index >= 0) allProducts[index] = updated;
+    renderProducts();
+    document.getElementById('f-price').value = updated.price;
+    document.getElementById('f-sale').value = updated.salePrice ?? '';
+    updatePromoPreview();
+    const message = updated.salePrice == null ? `Promotion removed. ${updated.price} TND confirmed.` : `Promotion saved ✓ ${updated.salePrice} TND confirmed by server.`;
+    setPromoStatus(message);
+    toast(message);
+  } catch (err) {
+    const message = err.name === 'AbortError' ? 'Request timed out. Reload the product to check whether the save succeeded before retrying.' : err.message;
+    setPromoStatus(message,true); toast(message,'error');
+  } finally { setProductSaveBusy(false); }
+}
+
 /* ─── Save Product ───────────────────────────────────────────── */
 async function saveProduct() {
+  if (productSaveBusy) return;
   const id          = document.getElementById('edit-product-id').value;
   const name        = document.getElementById('f-name').value.trim();
   const price       = parseFloat(document.getElementById('f-price').value);
@@ -1038,11 +1112,8 @@ async function saveProduct() {
   }
 
   if (pendingImages > 0) { toast('Wait for the image uploads to finish.', 'error'); return; }
-  const rawSale = document.getElementById('f-sale').value;
-  const salePrice = rawSale === '' ? null : Number(rawSale);
-  if (salePrice !== null && (!Number.isFinite(salePrice) || salePrice <= 0 || salePrice >= price || Math.abs(salePrice*1000-Math.round(salePrice*1000))>0.00001)) {
-    toast('Sale price must be positive, lower than regular price, max 3 decimals.', 'error'); return;
-  }
+  let salePrice;
+  try { salePrice = readPricing().salePrice; } catch (err) { setPromoStatus(err.message,true); toast(err.message,'error'); return; }
   const payload = { name, price, salePrice, category, description, sizes, colors, images: [...galleryImages] };
 
   // Payload size guard
@@ -1058,24 +1129,20 @@ async function saveProduct() {
   const url    = isEdit ? `${API}/products/${id}` : `${API}/products`;
   const method = isEdit ? 'PUT' : 'POST';
 
+  setProductSaveBusy(true);
+  setPromoStatus('Saving product…');
   try {
-    const res  = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    console.log(`📥 Server response [${res.status}]:`, data);
-
-    if (!res.ok) { toast(data.error || 'Save failed', 'error'); return; }
-
+    const data = await productSaveRequest(url, method, payload);
     toast(isEdit ? 'Product updated ✓' : 'Product added ✓');
+    setProductSaveBusy(false);
     closeModal();
     await fetchProducts();
     updateStats();
   } catch (err) {
-    toast('Network error: ' + err.message, 'error');
-  }
+    const message = err.name === 'AbortError' ? 'Request timed out. Check saved products before retrying.' : err.message;
+    setPromoStatus(message,true);
+    toast(message,'error');
+  } finally { setProductSaveBusy(false); }
 }
 
 /* ─── Delete Product ─────────────────────────────────────────── */
