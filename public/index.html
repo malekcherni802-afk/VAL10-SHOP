@@ -118,6 +118,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 .toast-info,.toast-success{background:#1a1a1a;color:#e8e5df;border:1px solid #555}
 @media(max-width:767px){#hero-banner{height:82vh;height:82svh;min-height:400px}#shop{padding-top:65px;padding-bottom:65px}#product-grid{gap:32px}.valio-nav>div{gap:12px}.valio-nav button{padding:10px 14px;letter-spacing:.12em}.color-swatch{width:30px;height:30px}#hero-prev{left:8px}#hero-next{right:8px}}
 
+.valio-sale-tag{position:absolute;top:12px;left:12px;z-index:12;background:#e8e5df;color:#101010;padding:7px 10px;font:600 10px Syne,sans-serif;letter-spacing:.08em;pointer-events:none}
+.valio-card-price{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;font-family:monospace;font-size:14px}.valio-card-price s{color:#999;font-size:12px}.valio-card-price strong{color:#e8e5df;font-weight:700}
 </style>
 </head>
 <body class="antialiased selection:bg-white selection:text-black">
@@ -308,6 +310,13 @@ function buildSizePills(product) {
 }
 
 /* ── Product Card ───────────────────────────────────────────────── */
+function valioPrice(p) {
+  const base = Number(p.price), sale = Number(p.salePrice);
+  return Number.isFinite(sale) && sale > 0 && sale < base ? sale : base;
+}
+function valioMoney(n) { return Number(n).toLocaleString('en-US', {useGrouping:false, maximumFractionDigits:3}); }
+function valioDiscount(p) { return Number(((1 - valioPrice(p) / Number(p.price)) * 100).toFixed(3)); }
+
 function buildProductCard(product) {
     const colors = Array.isArray(product.colors) ? product.colors : [];
 
@@ -358,6 +367,12 @@ function buildProductCard(product) {
 
     imgWrap.appendChild(img);
     imgWrap.appendChild(hoverOverlay);
+    if (valioPrice(product) < Number(product.price)) {
+        const badge = document.createElement('span');
+        badge.className = 'valio-sale-tag';
+        badge.textContent = `SALE −${valioDiscount(product)}%`;
+        imgWrap.appendChild(badge);
+    }
 
     /* Preserve the chosen color when opening a piece. */
     let selectedIndex = colors.indexOf(firstAvailable);
@@ -378,7 +393,7 @@ function buildProductCard(product) {
     topRow.className = 'flex justify-between items-start mb-2';
     topRow.innerHTML = `
         <h3 class="text-base font-bold uppercase tracking-tighter text-gray-100 truncate pr-2">${escapeHTML(product.name)}</h3>
-        <span class="font-mono text-gray-400 flex-shrink-0">${escapeHTML(String(product.price))} TND</span>`;
+        <span class="valio-card-price">${valioPrice(product) < Number(product.price) ? `<s>${valioMoney(product.price)} TND</s>` : ''}<strong>${valioMoney(valioPrice(product))} TND</strong></span>`;
 
     const subLine = document.createElement('p');
     subLine.className = 'text-[9px] tracking-[0.2em] text-gray-600 uppercase mb-2';

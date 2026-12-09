@@ -791,6 +791,7 @@ body.valio-product{--bg:#080808;--fg:#e8e5df;--accent:#e8e5df;--gold:#bdbdbd;--a
 @media(max-width:767px){.valio-product .nav,.valio-product .nav.shrink{padding:6px 18px}.valio-product .product-shell{padding:84px 18px 60px;gap:30px}.valio-product .info-name{font-size:clamp(2rem,9vw,3rem);overflow-wrap:anywhere}.valio-product .modal{padding:12px}.valio-product .modal-head,.valio-product .modal-body{padding:18px}.valio-product .nav-back{font-size:.62rem;letter-spacing:.13em}.valio-product .cta{padding:20px 14px}.valio-product .footer{padding:55px 18px 28px}}
 @media(prefers-reduced-motion:reduce){.valio-product .scene,.valio-product .product-wrap{transform:none!important}.valio-product .cursor-dot,.valio-product .cursor-ring{display:none!important}.valio-product.valio-custom-cursor{cursor:auto!important}}
 
+.valio-product-price{display:flex;align-items:center;flex-wrap:wrap;gap:9px}.valio-product-price s{color:#999;font:400 .85rem var(--mono)}#p-discount{color:#e8e5df;border:1px solid #777;font:600 .65rem var(--mono);padding:5px 7px}#p-discount[hidden],#p-original-price[hidden]{display:none!important}
 </style>
 </head>
 <body class="valio-product">
@@ -857,7 +858,7 @@ body.valio-product{--bg:#080808;--fg:#e8e5df;--accent:#e8e5df;--gold:#bdbdbd;--a
       <div class="info-cat" id="p-cat">Underground</div>
       <h1 class="info-name" id="p-name"><span class="split"><span>Loading…</span></span></h1>
       <div class="price-row">
-        <span class="price"><span id="p-price">—</span><span class="cur">TND</span></span>
+        <span class="valio-product-price"><s id="p-original-price" hidden></s><span class="price"><span id="p-price">—</span><span class="cur">TND</span></span><span id="p-discount" hidden></span></span>
         <span class="stock-badge" id="stock-badge">
           <span class="dot"></span><span id="stock-text">Checking…</span>
         </span>
@@ -1122,6 +1123,13 @@ document.addEventListener('visibilitychange',syncStage);valReduced.addEventListe
 /* ═══════════════════════════════════════════════════════════════
    8. LOAD PRODUCT
    ═══════════════════════════════════════════════════════════════ */
+function valioPrice(p) {
+  const base = Number(p.price), sale = Number(p.salePrice);
+  return Number.isFinite(sale) && sale > 0 && sale < base ? sale : base;
+}
+function valioMoney(n) { return Number(n).toLocaleString('en-US', {useGrouping:false, maximumFractionDigits:3}); }
+function valioDiscount(p) { return Number(((1 - valioPrice(p) / Number(p.price)) * 100).toFixed(3)); }
+
 async function loadProduct(){
   try{
     if(!productId) throw new Error('No product ID in URL');
@@ -1133,7 +1141,13 @@ async function loadProduct(){
 
     /* Populate text */
     document.getElementById('p-cat').textContent   = currentProduct.category || 'Underground';
-    document.getElementById('p-price').textContent = currentProduct.price;
+    document.getElementById('p-price').textContent = valioMoney(valioPrice(currentProduct));
+    const original = document.getElementById('p-original-price');
+    const discount = document.getElementById('p-discount');
+    const onSale = valioPrice(currentProduct) < Number(currentProduct.price);
+    original.hidden = discount.hidden = !onSale;
+    original.textContent = onSale ? `${valioMoney(currentProduct.price)} TND` : '';
+    discount.textContent = onSale ? `SALE −${valioDiscount(currentProduct)}%` : '';
     document.getElementById('p-desc').textContent  = currentProduct.description || 'No description provided.';
 
     /* Animated name reveal (per word) */
@@ -1444,7 +1458,7 @@ function openOrder(){
   document.getElementById('os-name').textContent  = currentProduct.name;
   document.getElementById('os-size').textContent  = selectedSize || 'One Size';
   document.getElementById('os-color').textContent = selectedColor?.name || '—';
-  document.getElementById('os-price').textContent = `${currentProduct.price} TND`;
+  document.getElementById('os-price').textContent = `${valioMoney(valioPrice(currentProduct))} TND`;
   document.getElementById('order-summary-line').textContent =
     `${currentProduct.name} · ${selectedSize || 'One Size'}${selectedColor ? ' · ' + selectedColor.name : ''}`;
 
@@ -1498,7 +1512,8 @@ async function submitOrder(){
     productName:     currentProduct.name,
     size:            selectedSize || 'One Size',
     colorName:       selectedColor?.name || '',
-    totalPrice:      currentProduct.price
+    totalPrice:      valioPrice(currentProduct),
+    expectedPrice:   valioPrice(currentProduct)
   };
 
   submitBtn.disabled=true;
@@ -1554,7 +1569,7 @@ async function loadRelated(){
         <div class="rel-img"><img src="${esc(img)}" alt="${esc(p.name)}" loading="lazy" /></div>
         <div class="rel-info">
           <h4>${esc(p.name)}</h4>
-          <div class="p">${esc(String(p.price))} TND · ${esc(p.category || 'Limited')}</div>
+          <div class="p">${valioPrice(p)<Number(p.price)?`<s>${valioMoney(p.price)} TND</s> `:""}${valioMoney(valioPrice(p))} TND · ${esc(p.category || 'Limited')}</div>
         </div>
       `;
       card.addEventListener('click', ()=>{
