@@ -8,9 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Syne:wght@400;600;700;800&family=Space+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
-<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
 <style>
 /* ═══════════════════════════════════════════════════════════════
    VAL10 — PRODUCT / 3D LEVITATE STAGE
@@ -22,9 +19,9 @@
   --fg:#f5f5f5;
   --muted:#6b6b6b;
   --dim:#2a2a2a;
-  --accent:#d4ff00;
+  --accent:#e8e5df;
   --accent2:#ff2e2e;
-  --gold:#eab308;
+  --gold:#bdbdbd;
   --border:rgba(255,255,255,0.08);
   --gothic:'Pirata One', cursive;
   --sans:'Syne', sans-serif;
@@ -79,15 +76,15 @@ button{background:none;border:none;color:inherit;font-family:inherit}
   position:fixed;top:0;left:0;width:100%;height:2px;
   background:var(--accent);z-index:9997;
   transform-origin:0% 50%;transform:scaleX(0);
-  box-shadow:0 0 18px rgba(212,255,0,.8);
+  box-shadow:0 0 18px rgba(232,229,223,.8);
 }
 .orb{
   position:fixed;border-radius:50%;pointer-events:none;z-index:0;
   filter:blur(90px);opacity:.35;will-change:transform;
 }
-.orb-1{width:520px;height:520px;background:#d4ff00;top:-160px;left:-160px}
+.orb-1{width:520px;height:520px;background:#e8e5df;top:-160px;left:-160px}
 .orb-2{width:420px;height:420px;background:#ff2e2e;bottom:-140px;right:-140px;opacity:.22}
-.orb-3{width:600px;height:600px;background:#3a00ff;top:50%;left:60%;opacity:.14}
+.orb-3{width:600px;height:600px;background:#151515;top:50%;left:60%;opacity:.14}
 
 /* ─── Preloader ──────────────────────────────────────────── */
 .preloader{
@@ -167,7 +164,7 @@ button{background:none;border:none;color:inherit;font-family:inherit}
   will-change:transform;
   transition:border-color .4s;
 }
-.stage:hover{border-color:rgba(212,255,0,.25)}
+.stage:hover{border-color:rgba(232,229,223,.25)}
 
 /* Top/bottom cinematic bars */
 .stage::before{
@@ -190,7 +187,7 @@ button{background:none;border:none;color:inherit;font-family:inherit}
   top:50%;left:50%;
   width:70%;aspect-ratio:1;
   transform:translate(-50%,-50%);
-  background:radial-gradient(circle, rgba(212,255,0,.16) 0%, transparent 60%);
+  background:radial-gradient(circle, rgba(232,229,223,.16) 0%, transparent 60%);
   filter:blur(50px);
   pointer-events:none;
   z-index:0;
@@ -288,8 +285,8 @@ button{background:none;border:none;color:inherit;font-family:inherit}
   font-family:var(--mono);font-size:.55rem;letter-spacing:.4em;
   text-transform:uppercase;
   padding:7px 12px;border-radius:999px;
-  border:1px solid rgba(212,255,0,.35);
-  color:var(--accent);background:rgba(212,255,0,.06);
+  border:1px solid rgba(232,229,223,.35);
+  color:var(--accent);background:rgba(232,229,223,.06);
   backdrop-filter:blur(6px);
 }
 .hud-badge .pulse{
@@ -363,7 +360,7 @@ button{background:none;border:none;color:inherit;font-family:inherit}
 .thumb img{width:100%;height:100%;object-fit:cover;filter:grayscale(.85) brightness(.9);transition:filter .4s}
 .thumb:hover{transform:translateY(-4px) scale(1.03)}
 .thumb:hover img{filter:grayscale(0) brightness(1)}
-.thumb.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent), 0 8px 24px -8px rgba(212,255,0,.4)}
+.thumb.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent), 0 8px 24px -8px rgba(232,229,223,.4)}
 .thumb.active img{filter:grayscale(0) brightness(1)}
 .thumb .dot{
   position:absolute;bottom:5px;right:5px;
@@ -399,18 +396,15 @@ button{background:none;border:none;color:inherit;font-family:inherit}
   padding-bottom:24px;border-bottom:1px solid var(--border);
   margin-bottom:28px;flex-wrap:wrap;
 }
-.price{font-family:var(--mono);font-weight:700;font-size:1.5rem;letter-spacing:.05em;display:inline-flex;align-items:baseline;gap:9px;flex-wrap:wrap}
-.price .cur{color:var(--muted);font-size:.85rem;margin-left:0}
-.price-original{font-size:.9rem;color:var(--muted);text-decoration:line-through;font-weight:400}
-.price-sale{color:#ff6262}
-.price-discount{font-family:var(--mono);font-size:.58rem;letter-spacing:.12em;color:#ff6262;border:1px solid rgba(255,98,98,.3);padding:4px 7px;border-radius:3px}
+.price{font-family:var(--mono);font-weight:700;font-size:1.5rem;letter-spacing:.05em}
+.price .cur{color:var(--muted);font-size:.85rem;margin-left:6px}
 .stock-badge{
   font-family:var(--mono);font-size:.58rem;letter-spacing:.4em;
   text-transform:uppercase;padding:6px 12px;border-radius:999px;
   border:1px solid rgba(255,255,255,.12);color:var(--muted);
   display:inline-flex;align-items:center;gap:8px;
 }
-.stock-badge.in{border-color:rgba(212,255,0,.35);color:var(--accent);background:rgba(212,255,0,.05)}
+.stock-badge.in{border-color:rgba(232,229,223,.35);color:var(--accent);background:rgba(232,229,223,.05)}
 .stock-badge.out{border-color:rgba(255,46,46,.35);color:var(--accent2);background:rgba(255,46,46,.05)}
 .stock-badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
 
@@ -447,7 +441,7 @@ button{background:none;border:none;color:inherit;font-family:inherit}
 .sw:hover{transform:scale(1.08);border-color:rgba(255,255,255,.45)}
 .sw.active{
   border-color:var(--fg);
-  box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--fg), 0 0 30px -4px rgba(212,255,0,.5);
+  box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--fg), 0 0 30px -4px rgba(232,229,223,.5);
   transform:scale(1.05);
 }
 .sw.sold{cursor:not-allowed;filter:grayscale(1) brightness(.5);opacity:.55}
@@ -515,7 +509,7 @@ button{background:none;border:none;color:inherit;font-family:inherit}
   transform:translateY(101%);transition:transform .55s cubic-bezier(.7,0,.2,1);z-index:0;
 }
 .cta:hover::before{transform:translateY(0)}
-.cta:hover{box-shadow:0 22px 60px -22px rgba(212,255,0,.5)}
+.cta:hover{box-shadow:0 22px 60px -22px rgba(232,229,223,.5)}
 .cta span,.cta svg{position:relative;z-index:1}
 .cta .arr{transition:transform .4s cubic-bezier(.7,0,.2,1)}
 .cta:hover .arr{transform:translateX(6px)}
@@ -761,29 +755,58 @@ button{background:none;border:none;color:inherit;font-family:inherit}
 
 .rv{opacity:0;transform:translateY(50px)}
 .rv.in{opacity:1;transform:none;transition:opacity 1s cubic-bezier(.2,.8,.2,1),transform 1s cubic-bezier(.2,.8,.2,1)}
+
+/* VALIO SIGNATURE — inline, self-contained */
+:root{--val-ivory:#e8e5df;--val-silver:#bdbdbd;--val-black:#080808;--val-ease:cubic-bezier(.22,1,.36,1);--val-logo:url("data:image/webp;base64,UklGRm4FAABXRUJQVlA4WAoAAAAgAAAAfgAAagAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgggAMAANAVAJ0BKn8AawA+bTKXRyQjIiEokzqIgA2JaQAM91QMYGcEB4UExn+5+iFnceqvYO6VBhda+IZkoktR00C2ossj6dehaM7+5q0KALh/xht1ZZX9dqxVDWIvuDyWzdmyVSgPqNgb5nk2f38Vtq0Lame+PO2wIOsYjluwHWX2ItHRGq+aFi610J8tyvhI19nzzNLLrMw/e6sw66nQ3hfOhZ9jNIHBgKDWR9uUp50jFgsesUyyCUMLIAD+/KKAcv3bv+FxfEEbB2j8Cs7s9fU84HCcDcFuglo6vJHIyaRxkrGsKanGdIVJj5BHui2D2/GXyIymm7fuNJIzY2Lg7X1B01tn7QywPTkJMc+//z5/8PPO2Rx+yYfETM5fnfjloz/oq1Uj3uR9ez0//YYHNJZJcLfU5vj5hiSDtw7WsXIhI3Q6oP0F0MGmh8zjq2jqx/uO/U/tPik28ueurbDfjDpJ5uvCS44k2XOm+btn30NhlefotCR1FivveU6sfbcTs1XGAJcOlzxjaxyO4vbIxe7o+/Sk05D3z3Q4YFmYFU4Aj6hnk8ms/s/OiT5XDze/z3b5CbZ1bWGzgIgV0S335bLXJRaQB9//kzeKa5aCCC+HVNp40vdJ3nZlBbl+MObY2OXBkc0Rtee2dBPm6kQesFr6MFjJMD30VpMvuwRtRVgRkH18r7Cju3Yyf3GYgHkljUQPt52hpoU1LLbSNUwmvlAaFueWmpzvUKUJ+zqjyyMXy8R4MqxGehT9JXrYw1Zmrg+Kdwfe7m8ns4gMtoJ9LM9GIV53Td39wk1NmgVMlJyt2amJlwkoO/xvBKrny7owS8c3UqEAzc0CGVL5hA7YTtNAIwGYtwadvdYU9HzcMi5zytyzrAgMitm3mz8DzcmYXHF0+HX+cCntIsIH39P5gp/+7lXjnCbWod0bZ7yK5wOmyOGtYd00KAlZJrgTdGl6I2wqvnyZ/JrBu+0aLxigmekemxF8BcYBBUTyUh1NaCtYWZ5lK6fYJI/HY91tt2L94NOEZsA/sk33SKesCpXjHq9yWk5sOSfVzJWn6CT7E5Ok3yElD4/w2rqbjTIG2JCFTAX9fpuW41OxzQ6FO0zfMaFvKxaqGtzFHChb4Fl+WALOGfUU/6ZNNLsbsAQ5ec2v8TZkJbXj76/oAgv4AgROW/b6kwl4vQ6LkBhDVh07nPw+AAAA")}
+body{background:#080808;color:var(--val-ivory);-webkit-font-smoothing:antialiased}
+::selection{background:var(--val-ivory);color:#080808}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--val-silver);outline-offset:4px}
+.valio-signature{display:inline-flex;align-items:center;justify-content:center;width:58px;height:58px;perspective:480px;flex:none;vertical-align:middle;isolation:isolate;mix-blend-mode:screen}
+.valio-rotor{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:valio-revolution 7s cubic-bezier(.45,0,.55,1) infinite;animation-play-state:paused}
+.valio-signature.is-visible .valio-rotor{animation-play-state:running}
+.valio-face{position:absolute;inset:0;background-image:var(--val-logo);background-size:contain;background-repeat:no-repeat;background-position:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.valio-front{transform:translateZ(1.5px)}.valio-back{transform:rotateY(180deg) translateZ(1.5px)}
+.valio-signature.is-static .valio-rotor{animation:none}
+.valio-signature--loader{width:92px;height:92px}.valio-signature--footer{width:70px;height:70px}
+@keyframes valio-revolution{0%,12%{transform:rotateY(0)}47%,55%{transform:rotateY(180deg)}90%,100%{transform:rotateY(360deg)}}
+.valio-nav{background:rgba(8,8,8,.68);border-bottom:1px solid rgba(255,255,255,.07);transition:background .4s,border-color .4s}
+.valio-nav.is-scrolled{background:rgba(8,8,8,.96);border-color:rgba(255,255,255,.13);backdrop-filter:blur(14px)}
+.valio-link{position:relative}.valio-link:after{content:'';position:absolute;bottom:-5px;left:0;width:100%;height:1px;background:var(--val-silver);transform:scaleX(0);transform-origin:right;transition:transform .4s var(--val-ease)}.valio-link:hover:after,.valio-link:focus-visible:after{transform:scaleX(1);transform-origin:left}
+[data-valio-magnetic]{translate:var(--mag-x,0px) var(--mag-y,0px);transition:translate .3s var(--val-ease),background .3s,color .3s,border-color .3s}
+@media(max-width:767px){.valio-signature{width:48px;height:48px}.valio-signature--loader{width:80px;height:80px}.valio-signature--footer{width:60px;height:60px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.valio-rotor{animation:none!important}[data-valio-magnetic]{translate:none!important}}
+
+body.valio-product{--bg:#080808;--fg:#e8e5df;--accent:#e8e5df;--gold:#bdbdbd;--accent2:#d18a8a;--muted:#a0a0a0;--border:rgba(255,255,255,.11);cursor:auto}
+.valio-product .nav{mix-blend-mode:normal;padding:7px 40px}.valio-product .nav.shrink{padding:3px 40px}
+.valio-product .orb,.valio-product .stage-ring,.valio-product .stage-chip,.valio-product .hud-badge{display:none;animation:none}
+.valio-product .grain{opacity:.018;animation:none}.valio-product .scroll-progress{height:1px;background:#bdbdbd;box-shadow:none}
+.valio-product .stage{border-radius:2px;background:radial-gradient(ellipse at 50% 42%,#202020,#111 44%,#080808 85%)}.valio-product .stage::after{display:none}.valio-product .stage::before{background:radial-gradient(ellipse,transparent 65%,rgba(0,0,0,.18))}
+.valio-product .stage-glow{background:radial-gradient(ellipse,rgba(255,255,255,.075),transparent 70%);filter:blur(28px);opacity:.55}.valio-product .product-img{filter:none;will-change:auto}
+.valio-product .viewer-col,.valio-product .info-col,.valio-product .rv,.valio-product .rel-card{opacity:1;transform:none}.valio-product .info-name .split>span{transform:none}
+.valio-product .thumb.active,.valio-product .sz.active,.valio-product .sw.active{box-shadow:none}.valio-product .sw.active{outline:1px solid #e8e5df;outline-offset:4px}.valio-product .sz.active{background:#e8e5df;color:#080808}
+.valio-product .cta,.valio-product .submit-btn{background:#e8e5df;color:#080808;border:1px solid #e8e5df;border-radius:2px;box-shadow:none;letter-spacing:.24em;transition:background .3s,color .3s,translate .3s}.valio-product .cta::before,.valio-product .submit-btn::before{display:none}.valio-product .cta:hover:not(:disabled):not(.disabled),.valio-product .submit-btn:hover:not(:disabled){background:#080808;color:#e8e5df;box-shadow:none}.valio-product .cta:disabled,.valio-product .cta.disabled,.valio-product .submit-btn:disabled{background:#161616;color:#999;border-color:#333;box-shadow:none}
+.valio-product .stock-badge.in{border-color:#484848;color:#d4d4d4;background:transparent}.valio-product .desc{color:#b0b0b0}.valio-product .field{font-size:16px;letter-spacing:.07em;text-transform:none}.valio-product .modal-panel{border-radius:2px;max-height:90dvh}.valio-product .order-summary{border-radius:2px}.valio-product .modal-close:hover{background:#222;border-color:#777;color:#fff}
+.valio-product .cursor-dot,.valio-product .cursor-ring{display:none}.valio-product.valio-custom-cursor,.valio-product.valio-custom-cursor a,.valio-product.valio-custom-cursor button,.valio-product.valio-custom-cursor .stage,.valio-product.valio-custom-cursor .thumb{cursor:none}.valio-product.valio-custom-cursor .cursor-dot,.valio-product.valio-custom-cursor .cursor-ring{display:flex}.valio-product .cursor-dot{width:4px;height:4px}.valio-product .cursor-ring{width:26px;height:26px;mix-blend-mode:normal;border-color:rgba(232,229,223,.65)}.valio-product .cursor-ring.is-hover{width:44px;height:44px;border-color:#bdbdbd}.valio-product input,.valio-product textarea{cursor:text}
+.valio-product .preloader{opacity:0;visibility:hidden;pointer-events:none;background:#080808;transition:opacity .3s,visibility .3s}.valio-product .preloader.valio-loading{opacity:1;visibility:visible;pointer-events:auto}.valio-loader-line{position:relative;width:72px;height:1px;overflow:hidden;background:#333}.valio-loader-line:after{content:'';position:absolute;inset:0 auto 0 0;width:35%;background:#bdbdbd;animation:valio-line 1s ease-in-out infinite}.preloader:not(.valio-loading) .valio-loader-line:after{animation:none}@keyframes valio-line{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+@media(max-width:767px){.valio-product .nav,.valio-product .nav.shrink{padding:6px 18px}.valio-product .product-shell{padding:84px 18px 60px;gap:30px}.valio-product .info-name{font-size:clamp(2rem,9vw,3rem);overflow-wrap:anywhere}.valio-product .modal{padding:12px}.valio-product .modal-head,.valio-product .modal-body{padding:18px}.valio-product .nav-back{font-size:.62rem;letter-spacing:.13em}.valio-product .cta{padding:20px 14px}.valio-product .footer{padding:55px 18px 28px}}
+@media(prefers-reduced-motion:reduce){.valio-product .scene,.valio-product .product-wrap{transform:none!important}.valio-product .cursor-dot,.valio-product .cursor-ring{display:none!important}.valio-product.valio-custom-cursor{cursor:auto!important}}
+
 </style>
 </head>
-<body>
+<body class="valio-product">
 
 <!-- ═══════════ Preloader ═══════════ -->
-<div class="preloader" id="preloader">
-  <div class="pre-brand"><span>VAL10</span></div>
-  <div class="pre-bar"><div class="pre-bar-fill" id="pre-fill"></div></div>
-  <div class="pre-counter"><span id="pre-num">0</span>%</div>
-</div>
+<div class="preloader" id="preloader" aria-hidden="true"><span aria-hidden="true" class="valio-signature valio-signature--loader"><span class="valio-rotor" aria-hidden="true"><span class="valio-face valio-front"></span><span class="valio-face valio-back"></span></span></span><div class="valio-loader-line"></div><span class="pre-counter">VALIO STUDIO</span></div>
 
 <!-- ═══════════ Cursor / grain / progress / orbs ═══════════ -->
 <div class="grain"></div>
 <div class="scroll-progress" id="progress"></div>
-<div class="orb orb-1"></div>
-<div class="orb orb-2"></div>
-<div class="orb orb-3"></div>
 <div class="cursor-dot" id="c-dot"></div>
 <div class="cursor-ring" id="c-ring"><span class="label">View</span></div>
 
 <!-- ═══════════ Nav ═══════════ -->
-<nav class="nav" id="nav">
-  <a href="/" class="brand" data-cursor>VAL10</a>
+<nav class="nav valio-nav" id="nav">
+  <a href="/" aria-label="VALIO — Homepage" class="valio-signature "><span class="valio-rotor" aria-hidden="true"><span class="valio-face valio-front"></span><span class="valio-face valio-back"></span></span></a>
   <a href="/" class="nav-back" data-cursor>
     <span class="arrow">←</span>
     <span>Back to Archive</span>
@@ -803,17 +826,7 @@ button{background:none;border:none;color:inherit;font-family:inherit}
 
       <div class="stage-glow" id="stage-glow"></div>
 
-      <div class="stage-ring">
-        <svg viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="49" />
-        </svg>
-      </div>
-
       <!-- Floating chips around product (parallax) -->
-      <div class="stage-chip chip-1" data-parallax="0.6">Limited</div>
-      <div class="stage-chip chip-2" data-parallax="0.9">Hand Made</div>
-      <div class="stage-chip chip-3" data-parallax="1.1">Tunis · TN</div>
-      <div class="stage-chip chip-4" data-parallax="0.7">Edition</div>
 
       <!-- The 3D scene -->
       <div class="scene" id="scene">
@@ -844,7 +857,7 @@ button{background:none;border:none;color:inherit;font-family:inherit}
       <div class="info-cat" id="p-cat">Underground</div>
       <h1 class="info-name" id="p-name"><span class="split"><span>Loading…</span></span></h1>
       <div class="price-row">
-        <span class="price"><span id="p-price">—</span><span id="p-original-price" class="price-original" hidden></span><span id="p-discount" class="price-discount" hidden></span><span class="cur">TND</span></span>
+        <span class="price"><span id="p-price">—</span><span class="cur">TND</span></span>
         <span class="stock-badge" id="stock-badge">
           <span class="dot"></span><span id="stock-text">Checking…</span>
         </span>
@@ -873,7 +886,7 @@ button{background:none;border:none;color:inherit;font-family:inherit}
     </div>
 
     <div class="cta-wrap">
-      <button class="cta" id="acquire-btn" data-magnetic data-cursor>
+      <button class="cta" id="acquire-btn" data-valio-magnetic data-cursor>
         <span>Acquire Piece</span>
         <svg class="arr" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
           <path d="M5 12h14M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -883,7 +896,7 @@ button{background:none;border:none;color:inherit;font-family:inherit}
     </div>
 
     <div class="specs">
-      <div class="spec"><span>Shipping</span><b><span id="product-shipping-fee">8.00 TND</span> · Tunisia</b></div>
+      <div class="spec"><span>Shipping</span><b>Free in TN</b></div>
       <div class="spec"><span>Payment</span><b>Cash · COD</b></div>
       <div class="spec"><span>Edition</span><b>Limited</b></div>
     </div>
@@ -970,7 +983,6 @@ button{background:none;border:none;color:inherit;font-family:inherit}
         <div class="row"><span>Product</span><span id="os-name">—</span></div>
         <div class="row"><span>Size</span><span id="os-size">—</span></div>
         <div class="row"><span>Color</span><span id="os-color">—</span></div>
-        <div class="row"><span>Shipping · Tunisia</span><span id="os-shipping">8.00 TND</span></div>
         <div class="row total"><span>Total</span><span id="os-price">—</span></div>
       </div>
 
@@ -1066,199 +1078,46 @@ function normaliseSizes(raw){
   }).filter(s => s && s.size && s.size !== 'undefined' && s.size !== 'null');
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   1. LENIS
-   ═══════════════════════════════════════════════════════════════ */
-const lenis = new Lenis({
-  duration: 1.3,
-  easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-  smoothWheel: true,
-  smoothTouch: false,
-});
-function raf(t){ lenis.raf(t); requestAnimationFrame(raf); }
-requestAnimationFrame(raf);
 
-document.querySelectorAll('a[href^="#"]').forEach(a=>{
-  a.addEventListener('click', e=>{
-    const t = document.querySelector(a.getAttribute('href'));
-    if(t){ e.preventDefault(); lenis.scrollTo(t, { offset: -40, duration: 1.5 }); }
-  });
-});
+/* VALIO native motion engine */
 
-/* ═══════════════════════════════════════════════════════════════
-   2. CURSOR
-   ═══════════════════════════════════════════════════════════════ */
-if(matchMedia('(hover:hover)').matches){
-  const dot  = document.getElementById('c-dot');
-  const ring = document.getElementById('c-ring');
-  const xDot  = gsap.quickTo(dot,  'x', { duration: 0.15, ease: 'power3' });
-  const yDot  = gsap.quickTo(dot,  'y', { duration: 0.15, ease: 'power3' });
-  const xRing = gsap.quickTo(ring, 'x', { duration: 0.55, ease: 'power3' });
-  const yRing = gsap.quickTo(ring, 'y', { duration: 0.55, ease: 'power3' });
-
-  window.addEventListener('mousemove', e=>{
-    xDot(e.clientX); yDot(e.clientY);
-    xRing(e.clientX); yRing(e.clientY);
-  });
-  document.querySelectorAll('a,button,[data-cursor],.sw,.sz,.thumb,.rel-card').forEach(el=>{
-    el.addEventListener('mouseenter', ()=> ring.classList.add('is-hover'));
-    el.addEventListener('mouseleave', ()=> ring.classList.remove('is-hover'));
-  });
+/* Shared signature and editorial motion — no external dependencies */
+const valReduced=matchMedia('(prefers-reduced-motion: reduce)');
+const valFine=matchMedia('(hover: hover) and (pointer: fine)');
+function valioInit(){
+  const logos=[...document.querySelectorAll('.valio-signature:not(.is-static)')];
+  const visible=new Set();
+  const sync=()=>logos.forEach(el=>el.classList.toggle('is-visible',visible.has(el)&&!document.hidden&&!valReduced.matches));
+  if('IntersectionObserver' in window){const io=new IntersectionObserver(entries=>{entries.forEach(e=>e.isIntersecting?visible.add(e.target):visible.delete(e.target));sync();},{threshold:.1});logos.forEach(el=>io.observe(el));}else{logos.forEach(el=>visible.add(el));}
+  document.addEventListener('visibilitychange',sync);valReduced.addEventListener?.('change',sync);sync();
+  const nav=document.querySelector('.valio-nav');const scroll=()=>nav?.classList.toggle('is-scrolled',scrollY>40);window.addEventListener('scroll',scroll,{passive:true});scroll();
+  document.querySelectorAll('[data-valio-magnetic]').forEach(el=>{const reset=()=>{el.style.setProperty('--mag-x','0px');el.style.setProperty('--mag-y','0px');};el.addEventListener('pointermove',e=>{if(!valFine.matches||valReduced.matches||el.disabled||e.pointerType!=='mouse')return reset();const r=el.getBoundingClientRect(),clamp=n=>Math.max(-5,Math.min(5,n));el.style.setProperty('--mag-x',clamp((e.clientX-r.left-r.width/2)*.05)+'px');el.style.setProperty('--mag-y',clamp((e.clientY-r.top-r.height/2)*.05)+'px');});el.addEventListener('pointerleave',reset);el.addEventListener('blur',reset);});
+}
+function valioReveal(nodes){
+  if(valReduced.matches||!('IntersectionObserver' in window)||!Element.prototype.animate)return;
+  const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);if(!valReduced.matches)e.target.animate([{opacity:.3,transform:'translateY(18px)'},{opacity:1,transform:'translateY(0)'}],{duration:650,easing:'cubic-bezier(.22,1,.36,1)',delay:Math.min(Number(e.target.dataset.revealDelay)||0,225),fill:'backwards'});}),{threshold:.06});
+  nodes.forEach(el=>io.observe(el));
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   3. PRELOADER
-   ═══════════════════════════════════════════════════════════════ */
-const pre     = document.getElementById('preloader');
-const preNum  = document.getElementById('pre-num');
-const preFill = document.getElementById('pre-fill');
-const preBrand= pre.querySelector('.pre-brand span');
-
-gsap.set(preBrand, { y: '110%' });
-gsap.timeline()
-  .to(preBrand, { y: '0%', duration: 1.05, ease: 'expo.out' })
-  .to({}, {
-    duration: 1.5,
-    onUpdate(){
-      const p = Math.round(this.progress() * 100);
-      preNum.textContent = p;
-      preFill.style.transform = `scaleX(${p/100})`;
-    }
-  }, '-=0.35')
-  .add(()=>{
-    pre.classList.add('gone');
-    setTimeout(()=>{ revealProduct(); pre.remove(); }, 350);
-  }, '+=0.15');
-
-/* ═══════════════════════════════════════════════════════════════
-   4. ORBS / NAV / PROGRESS
-   ═══════════════════════════════════════════════════════════════ */
-gsap.to('.orb-1', { x: 100, y: 80, duration: 12, ease:'sine.inOut', repeat:-1, yoyo:true });
-gsap.to('.orb-2', { x: -120, y: -60, duration: 14, ease:'sine.inOut', repeat:-1, yoyo:true });
-gsap.to('.orb-3', { x: -80, y: 100, duration: 16, ease:'sine.inOut', repeat:-1, yoyo:true });
-
-const nav = document.getElementById('nav');
-const progress = document.getElementById('progress');
-lenis.on('scroll', ({ scroll, limit })=>{
-  progress.style.transform = `scaleX(${scroll / (limit || 1)})`;
-  nav.classList.toggle('shrink', scroll > 60);
-});
-
-/* ═══════════════════════════════════════════════════════════════
-   5. MAGNETIC BUTTONS
-   ═══════════════════════════════════════════════════════════════ */
-document.querySelectorAll('[data-magnetic]').forEach(el=>{
-  const S = 22;
-  el.addEventListener('mousemove', e=>{
-    const r = el.getBoundingClientRect();
-    const mx = e.clientX - r.left - r.width/2;
-    const my = e.clientY - r.top  - r.height/2;
-    gsap.to(el, { x: mx * (S/100), y: my * (S/100), duration: 0.55, ease:'power3.out' });
-  });
-  el.addEventListener('mouseleave', ()=>{
-    gsap.to(el, { x: 0, y: 0, duration: 0.7, ease:'elastic.out(1,0.4)' });
-  });
-});
-
-/* ═══════════════════════════════════════════════════════════════
-   6. SCROLL REVEALS + KINETIC FOOTER
-   ═══════════════════════════════════════════════════════════════ */
-document.querySelectorAll('.rv').forEach(el=>{
-  ScrollTrigger.create({
-    trigger: el, start: 'top 82%', once: true,
-    onEnter: ()=> el.classList.add('in')
-  });
-});
-
-gsap.from('#kinetic', {
-  scale: 0.88, opacity: 0, ease: 'none',
-  scrollTrigger:{ trigger:'.footer', start:'top 85%', end:'bottom bottom', scrub:1 }
-});
-
-/* ═══════════════════════════════════════════════════════════════
-   7. ═══ 3D LEVITATE STAGE ═══
-   - Mouse moves → subtle rotateY / rotateX + parallax layers
-   - Idle → gentle levitation (Y float + slight rotate)
-   - Product stays anchored, but scene has real depth (translateZ)
-   - Works with ONE image per color
-   ═══════════════════════════════════════════════════════════════ */
-const stage      = document.getElementById('stage');
-const scene      = document.getElementById('scene');
-const productWrap= document.getElementById('product-wrap');
-const ttImg      = document.getElementById('tt-img');
-const stageGlow  = document.getElementById('stage-glow');
-const stageFloor = document.getElementById('stage-floor');
-const parallaxEls= document.querySelectorAll('[data-parallax]');
-const hudCount   = document.getElementById('hud-count');
-
-let mouseX = 0, mouseY = 0;   // normalized -0.5 → 0.5
-let targetX = 0, targetY = 0;
-let currentX = 0, currentY = 0;
-let isHovering = false;
-
-/* Mouse move over stage */
-stage.addEventListener('mousemove', e=>{
-  const r = stage.getBoundingClientRect();
-  mouseX = (e.clientX - r.left) / r.width  - 0.5;
-  mouseY = (e.clientY - r.top)  / r.height - 0.5;
-  targetX = mouseX;
-  targetY = mouseY;
-});
-stage.addEventListener('mouseenter', ()=> { isHovering = true; });
-stage.addEventListener('mouseleave', ()=>{
-  isHovering = false;
-  targetX = 0; targetY = 0;
-});
-
-/* Idle levitation — floating bob + subtle auto-rotate */
-let idleTime = 0;
-function tick(){
-  idleTime += 0.016;
-
-  // Smooth approach
-  currentX += (targetX - currentX) * 0.08;
-  currentY += (targetY - currentY) * 0.08;
-
-  // Idle float offsets
-  const idleY  = Math.sin(idleTime * 1.1) * 6;
-  const idleR  = Math.sin(idleTime * 0.6) * 0.6;
-
-  // Tilt limits (deg)
-  const MAX = 14;
-  const rx = currentY * -MAX * 2 + idleR * 0.3;
-  const ry = currentX *  MAX * 2;
-
-  // Apply rotation to the scene (whole 3D perspective)
-  scene.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
-
-  // Product levitates + translateZ (comes toward viewer)
-  productWrap.style.transform =
-    `translateY(${idleY}px) translateZ(${30 + Math.abs(currentX) * 40}px)`;
-
-  // Image has its own micro-parallax
-  ttImg.style.transform =
-    `translate3d(${currentX * -18}px, ${currentY * -12 + idleY * 0.4}px, 0)`;
-
-  // Glow follows mouse slightly
-  stageGlow.style.transform =
-    `translate(calc(-50% + ${currentX * 90}px), calc(-50% + ${currentY * 90}px))`;
-  stageGlow.style.opacity = String(0.55 + (1 - Math.abs(currentX) - Math.abs(currentY)) * 0.4);
-
-  // Floor shadow squishes with tilt + float
-  stageFloor.style.transform =
-    `translateX(-50%) translateY(${6 + Math.abs(idleY) * 0.4}px) scale(${1 - Math.abs(currentX) * 0.15}, ${1 - Math.abs(currentY) * 0.1})`;
-  stageFloor.style.opacity = String(0.7 - Math.abs(currentX) * 0.3);
-
-  // Floating chips parallax (they move opposite to camera)
-  parallaxEls.forEach(chip=>{
-    const depth = parseFloat(chip.dataset.parallax) || 1;
-    chip.style.transform =
-      `translate3d(${currentX * -30 * depth}px, ${currentY * -22 * depth}px, 0)`;
-  });
-
-  requestAnimationFrame(tick);
-}
-requestAnimationFrame(tick);
+const stage=document.getElementById('stage'),scene=document.getElementById('scene'),productWrap=document.getElementById('product-wrap'),ttImg=document.getElementById('tt-img'),stageGlow=document.getElementById('stage-glow'),stageFloor=document.getElementById('stage-floor'),hudCount=document.getElementById('hud-count');
+const pre=document.getElementById('preloader'),nav=document.getElementById('nav'),progress=document.getElementById('progress');
+let loaderTimer;
+function finishValioLoader(){clearTimeout(loaderTimer);pre?.classList.remove('valio-loading');}
+if(!valReduced.matches){pre?.classList.add('valio-loading');loaderTimer=setTimeout(finishValioLoader,1300);}
+function updateProgress(){const max=document.documentElement.scrollHeight-innerHeight;progress.style.transform=`scaleX(${max>0?Math.min(1,Math.max(0,scrollY/max)):0})`;nav.classList.toggle('shrink',scrollY>60);}
+window.addEventListener('scroll',updateProgress,{passive:true});window.addEventListener('resize',updateProgress,{passive:true});updateProgress();
+const cursorDot=document.getElementById('c-dot'),cursorRing=document.getElementById('c-ring');
+const resetCursor=()=>document.body.classList.remove('valio-custom-cursor');
+window.addEventListener('pointermove',e=>{if(!valFine.matches||valReduced.matches||e.pointerType!=='mouse'||e.target.closest('input,textarea,select,[contenteditable]'))return resetCursor();document.body.classList.add('valio-custom-cursor');const pos=`translate3d(${e.clientX}px,${e.clientY}px,0) translate(-50%,-50%)`;cursorDot.style.transform=pos;cursorRing.style.transform=pos;cursorRing.classList.toggle('is-hover',!!e.target.closest('a,button,[data-cursor],.thumb'));},{passive:true});
+window.addEventListener('blur',resetCursor);document.addEventListener('pointerout',e=>{if(!e.relatedTarget)resetCursor();});document.addEventListener('keydown',e=>{if(e.key==='Tab')resetCursor();});
+let stageVisible=false,stageFrame=0,targetX=0,targetY=0,currentX=0,currentY=0;
+const canAnimate=()=>stageVisible&&!document.hidden&&valFine.matches&&!valReduced.matches;
+function stopStage(){if(stageFrame)cancelAnimationFrame(stageFrame);stageFrame=0;currentX=currentY=targetX=targetY=0;scene.style.transform='';productWrap.style.transform='';}
+function stageTick(t){stageFrame=0;if(!canAnimate())return stopStage();currentX+=(targetX-currentX)*.07;currentY+=(targetY-currentY)*.07;scene.style.transform=`rotateX(${-currentY*7}deg) rotateY(${currentX*9}deg)`;productWrap.style.transform=`translate3d(0,${Math.sin(t/1500)*3}px,12px)`;stageFrame=requestAnimationFrame(stageTick);}
+function syncStage(){if(canAnimate()){if(!stageFrame)stageFrame=requestAnimationFrame(stageTick);}else stopStage();}
+stage.addEventListener('pointermove',e=>{if(!canAnimate()||e.pointerType!=='mouse')return;const r=stage.getBoundingClientRect();targetX=(e.clientX-r.left)/r.width-.5;targetY=(e.clientY-r.top)/r.height-.5;},{passive:true});stage.addEventListener('pointerleave',()=>{targetX=targetY=0;});
+if('IntersectionObserver' in window){const io=new IntersectionObserver(entries=>{stageVisible=entries.some(e=>e.isIntersecting);syncStage();},{threshold:.1});io.observe(stage);}
+document.addEventListener('visibilitychange',syncStage);valReduced.addEventListener?.('change',()=>{resetCursor();finishValioLoader();syncStage();});valFine.addEventListener?.('change',syncStage);
 
 /* ═══════════════════════════════════════════════════════════════
    8. LOAD PRODUCT
@@ -1266,26 +1125,16 @@ requestAnimationFrame(tick);
 async function loadProduct(){
   try{
     if(!productId) throw new Error('No product ID in URL');
-    const res = await fetch(`/api/products/${productId}`, { cache: 'no-store' });
+    const res = await fetch(`/api/products/${productId}`);
     if(!res.ok) throw new Error(`HTTP ${res.status}`);
     currentProduct = await res.json();
 
     document.title = `VAL10 | ${currentProduct.name}`;
 
     /* Populate text */
-    document.getElementById('p-cat').textContent = currentProduct.category || 'Underground';
-    const salePrice = Number(currentProduct.salePrice ?? currentProduct.price);
-    const hasPromo = Number(currentProduct.promoPercent) > 0;
-    const priceEl = document.getElementById('p-price');
-    priceEl.textContent = hasPromo ? salePrice.toFixed(2) : currentProduct.price;
-    priceEl.classList.toggle('price-sale', hasPromo);
-    const originalPriceEl = document.getElementById('p-original-price');
-    originalPriceEl.textContent = hasPromo ? `${currentProduct.price} TND` : '';
-    originalPriceEl.hidden = !hasPromo;
-    const discountEl = document.getElementById('p-discount');
-    discountEl.textContent = hasPromo ? `-${currentProduct.promoPercent}%` : '';
-    discountEl.hidden = !hasPromo;
-    document.getElementById('p-desc').textContent = currentProduct.description || 'No description provided.';
+    document.getElementById('p-cat').textContent   = currentProduct.category || 'Underground';
+    document.getElementById('p-price').textContent = currentProduct.price;
+    document.getElementById('p-desc').textContent  = currentProduct.description || 'No description provided.';
 
     /* Animated name reveal (per word) */
     const nameEl = document.getElementById('p-name');
@@ -1297,8 +1146,8 @@ async function loadProduct(){
     /* Build view gallery */
     allViews = [];
     if(currentProduct.colors?.length){
-      currentProduct.colors.forEach(c => {
-        if(c.image) allViews.push({ src: c.image, hex: c.hex, name: c.name });
+      currentProduct.colors.forEach((c,colorIndex) => {
+        if(c.image) allViews.push({ src: c.image, hex: c.hex, name: c.name, colorIndex });
       });
     }
     if(Array.isArray(currentProduct.images)){
@@ -1324,11 +1173,18 @@ async function loadProduct(){
       const t = document.createElement('div');
       t.className = 'thumb' + (i === 0 ? ' active' : '');
       t.dataset.cursor = '';
+      t.tabIndex=0;t.setAttribute('role','button');t.setAttribute('aria-label',v.name||'Product view');
+      t.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t.click();}});
       t.innerHTML = `
-        <img src="${v.src}" alt="" />
+        <img src="${esc(v.src)}" alt="" loading="lazy" />
         <span class="dot" style="--c:${v.hex || '#888'}"></span>
       `;
       t.addEventListener('click', ()=>{
+        if(Number.isInteger(v.colorIndex)){
+          const c=currentProduct.colors[v.colorIndex];
+          if(Number(c.stock)>0){document.getElementById('swatch-grid').children[v.colorIndex]?.click();return;}
+          if(selectedColor){toast('This color is sold out','error');return;}
+        }
         thumbs.querySelectorAll('.thumb').forEach(x => x.classList.remove('active'));
         t.classList.add('active');
         swapMainImage(v.src);
@@ -1350,10 +1206,12 @@ async function loadProduct(){
     /* Hide loader */
     document.getElementById('stage-loading').classList.add('gone');
 
+    revealProduct();
     /* Related */
     loadRelated();
 
   }catch(err){
+    finishValioLoader();
     console.error('loadProduct error:', err);
     document.getElementById('p-name').textContent = 'Product Not Found';
     document.getElementById('p-desc').textContent = err.message;
@@ -1368,15 +1226,11 @@ function updateHudCount(idx){
 }
 
 /* Swap main image with a cinematic fade + scale */
+let imageAnimation;
 function swapMainImage(src, options = {}){
-  if(ttImg.src === src && !options.force) return;
-  const tl = gsap.timeline();
-  tl.to(ttImg, { opacity: 0, scale: 0.94, duration: 0.22, ease:'power2.in' })
-    .add(()=>{ ttImg.src = src; })
-    .to(ttImg, { opacity: 1, scale: 1, duration: 0.55, ease:'power3.out' });
-
-  // Spin the glow a bit
-  gsap.fromTo(stageGlow, { rotate: 0 }, { rotate: 30, duration: 1, ease:'power2.out' });
+  if(!src || (ttImg.getAttribute('src')===src&&!options.force))return;
+  imageAnimation?.cancel();ttImg.src=src;
+  if(!valReduced.matches&&ttImg.animate)imageAnimation=ttImg.animate([{opacity:.35},{opacity:1}],{duration:350,easing:'cubic-bezier(.22,1,.36,1)'});
 }
 
 /* ── Stock badge ─────────────────────────────────────────────── */
@@ -1385,10 +1239,8 @@ function updateStockBadge(){
   const colors = currentProduct.colors || [];
   const anyColorStock = colors.some(c => (c.stock||0) > 0);
   const anySizeStock  = sizes.some(s => s.stock > 0);
-  const hasVariants = colors.length > 0 || sizes.length > 0;
-  const fullySoldOut = hasVariants
-    ? ((colors.length > 0 && !anyColorStock) || (sizes.length > 0 && !anySizeStock))
-    : Number(currentProduct.stock ?? 1) <= 0;
+  const hasVariants   = colors.length > 0 || sizes.length > 0;
+  const fullySoldOut  = (colors.length > 0 && !anyColorStock) || (sizes.length > 0 && !anySizeStock);
 
   const badge = document.getElementById('stock-badge');
   const text  = document.getElementById('stock-text');
@@ -1403,10 +1255,8 @@ function updateSoldOutState(){
   const colors = currentProduct.colors || [];
   const anyColorStock = colors.some(c => (c.stock||0) > 0);
   const anySizeStock  = sizes.some(s => s.stock > 0);
-  const hasVariants = colors.length > 0 || sizes.length > 0;
-  const fullySoldOut = hasVariants
-    ? ((colors.length > 0 && !anyColorStock) || (sizes.length > 0 && !anySizeStock))
-    : Number(currentProduct.stock ?? 1) <= 0;
+  const hasVariants   = colors.length > 0 || sizes.length > 0;
+  const fullySoldOut  = (colors.length > 0 && !anyColorStock) || (sizes.length > 0 && !anySizeStock);
 
   const btn = document.getElementById('acquire-btn');
   const msg = document.getElementById('soldout-msg');
@@ -1432,9 +1282,8 @@ function renderColorSwatches(){
     const sold = (c.stock || 0) === 0;
     const sw = document.createElement('button');
     sw.className = 'sw' + (sold ? ' sold' : '');
-    sw.disabled = sold;
-    if (sold) sw.setAttribute('aria-label', `${c.name || 'Colour'} — sold out`);
     sw.dataset.cursor = '';
+    sw.type='button';sw.disabled=sold;sw.setAttribute('aria-label',c.name||'Color');
     if(c.image){ sw.style.backgroundImage = `url(${c.image})`; }
     else { sw.style.background = c.hex || '#888'; }
     sw.innerHTML = `<span class="sw-tip">${esc(c.name || '')}${sold ? ' — sold out' : ''}</span>`;
@@ -1442,6 +1291,7 @@ function renderColorSwatches(){
     if(!sold){
       sw.addEventListener('click', ()=>{
         selectedColor = c;
+        grid.querySelectorAll('.sw').forEach((el,j)=>el.setAttribute('aria-pressed',String(j===i)));
         grid.querySelectorAll('.sw').forEach(x => x.classList.remove('active'));
         sw.classList.add('active');
         document.getElementById('color-name').textContent = c.name || '';
@@ -1450,7 +1300,7 @@ function renderColorSwatches(){
           // sync thumbs
           const thumbs = document.querySelectorAll('.thumb');
           thumbs.forEach((t, ti)=>{
-            const match = allViews[ti]?.src === c.image;
+            const match = allViews[ti]?.colorIndex === i;
             t.classList.toggle('active', match);
             if(match) updateHudCount(ti);
           });
@@ -1460,15 +1310,11 @@ function renderColorSwatches(){
     grid.appendChild(sw);
   });
 
-  /* Auto-select first in-stock */
-  const firstInStock = colors.find(c => (c.stock||0) > 0) || null;
-  if(firstInStock && !selectedColor){
-    selectedColor = firstInStock;
-    const idx = colors.indexOf(firstInStock);
-    const sw = grid.children[idx];
-    if(sw && !sw.classList.contains('sold')) sw.classList.add('active');
-    document.getElementById('color-name').textContent = firstInStock.name || '';
-  }
+  /* Select requested available color or first available color. */
+  const raw=urlParams.get('color');
+  const requested=raw!==null&&/^\d+$/.test(raw)?Number(raw):-1;
+  const idx=Number(colors[requested]?.stock)>0?requested:colors.findIndex(c=>Number(c.stock)>0);
+  if(idx>=0&&!selectedColor)grid.children[idx]?.click();
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1493,8 +1339,6 @@ function renderSizes(){
     const sold = s.stock === 0;
     const btn = document.createElement('button');
     btn.className = 'sz' + (sold ? ' sold' : '');
-    btn.disabled = sold;
-    if (sold) btn.setAttribute('aria-label', `${s.size} — sold out`);
     btn.dataset.cursor = '';
     btn.innerHTML = `${esc(s.size)}${sold ? '' : `<span class="stock-tip">${s.stock} left</span>`}`;
 
@@ -1526,24 +1370,11 @@ function renderSizes(){
    11. INTRO REVEAL
    ═══════════════════════════════════════════════════════════════ */
 function revealProduct(){
-  document.getElementById('viewer-col').classList.add('in');
-  document.getElementById('info-col').classList.add('in');
-
-  gsap.to('#p-name .split > span', {
-    y: '0%', duration: 1.15, stagger: 0.09, ease: 'expo.out', delay: 0.2
-  });
-
-  // Cinematic product entrance
-  gsap.from(ttImg, {
-    scale: 0.75, opacity: 0, y: 40, rotateZ: -2,
-    duration: 1.5, ease:'expo.out'
-  });
-  gsap.from(stageGlow, { scale: 0.4, opacity: 0, duration: 1.6, ease:'expo.out' });
-  gsap.from('.stage-ring', { opacity: 0, scale: 0.6, duration: 1.6, ease:'expo.out' }, 0.15);
-
-  gsap.from('#info-col > *', {
-    opacity: 0, y: 26, duration: 0.9, stagger: 0.08, ease:'power3.out', delay: 0.35
-  });
+  finishValioLoader();
+  document.getElementById('viewer-col').classList.add('in');document.getElementById('info-col').classList.add('in');
+  if(valReduced.matches||!Element.prototype.animate)return;
+  document.querySelectorAll('#p-name .split > span').forEach((word,i)=>word.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:600,delay:Math.min(i*60,180),easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
+  valioReveal(document.querySelectorAll('.rv'));
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1589,8 +1420,6 @@ function closeSize(){  sizeModal.classList.remove('open');  }
 /* ═══════════════════════════════════════════════════════════════
    14. ORDER FLOW
    ═══════════════════════════════════════════════════════════════ */
-let val10ShippingFee = 8;
-
 document.getElementById('acquire-btn').addEventListener('click', openOrder);
 
 function openOrder(){
@@ -1602,10 +1431,9 @@ function openOrder(){
   const anySizeStock  = sizes.some(s => s.stock > 0);
   const hasVariants   = colors.length > 0 || sizes.length > 0;
 
-  const fullySoldOut = (colors.length > 0 || sizes.length > 0)
-    ? ((colors.length > 0 && !anyColorStock) || (sizes.length > 0 && !anySizeStock))
-    : Number(currentProduct.stock ?? 1) <= 0;
-  if(fullySoldOut){ toast('Fully sold out', 'error'); return; }
+  if((colors.length > 0 && !anyColorStock) || (sizes.length > 0 && !anySizeStock)){
+    toast('Fully sold out', 'error'); return;
+  }
   if(sizes.length > 0 && !selectedSize){
     toast('Select a size first', 'error'); return;
   }
@@ -1616,9 +1444,7 @@ function openOrder(){
   document.getElementById('os-name').textContent  = currentProduct.name;
   document.getElementById('os-size').textContent  = selectedSize || 'One Size';
   document.getElementById('os-color').textContent = selectedColor?.name || '—';
-  const itemPrice = Number(currentProduct.salePrice ?? currentProduct.price);
-  document.getElementById('os-shipping').textContent = `${val10ShippingFee.toFixed(2)} TND`;
-  document.getElementById('os-price').textContent = `${(itemPrice + val10ShippingFee).toFixed(2)} TND`;
+  document.getElementById('os-price').textContent = `${currentProduct.price} TND`;
   document.getElementById('order-summary-line').textContent =
     `${currentProduct.name} · ${selectedSize || 'One Size'}${selectedColor ? ' · ' + selectedColor.name : ''}`;
 
@@ -1629,6 +1455,7 @@ const submitBtn = document.getElementById('submit-btn');
 submitBtn.addEventListener('click', submitOrder);
 
 async function submitOrder(){
+  if(submitBtn.disabled) return;
   const name  = document.getElementById('cust-name').value.trim();
   const phone = document.getElementById('cust-phone').value.trim();
   const addr  = document.getElementById('cust-addr').value.trim();
@@ -1650,18 +1477,9 @@ async function submitOrder(){
   const anyColorStock = colors.some(c => (c.stock||0) > 0);
   const anySizeStock  = sizes.some(s => s.stock > 0);
   const hasVariants   = colors.length > 0 || sizes.length > 0;
-  const fullySoldOut = (colors.length > 0 || sizes.length > 0)
-    ? ((colors.length > 0 && !anyColorStock) || (sizes.length > 0 && !anySizeStock))
-    : Number(currentProduct.stock ?? 1) <= 0;
-  if(fullySoldOut){
+  if((colors.length > 0 && !anyColorStock) || (sizes.length > 0 && !anySizeStock)){
     toast('Sorry — just sold out', 'error');
     closeOrder(); return;
-  }
-  if (sizes.length && sizes.find(s => s.size === selectedSize)?.stock <= 0) {
-    toast('This size is sold out. Choose another size.', 'error'); return;
-  }
-  if (colors.length && (!selectedColor || Number(selectedColor.stock) <= 0)) {
-    toast('This colour is sold out. Choose another colour.', 'error'); return;
   }
 
   // Keep the exact selected variant; duplicate colour names must not reserve the wrong stock.
@@ -1680,9 +1498,10 @@ async function submitOrder(){
     productName:     currentProduct.name,
     size:            selectedSize || 'One Size',
     colorName:       selectedColor?.name || '',
-    totalPrice:      Number(currentProduct.salePrice ?? currentProduct.price)
+    totalPrice:      currentProduct.price
   };
 
+  submitBtn.disabled=true;
   submitBtn.classList.add('loading');
   submitBtn.innerHTML = `<span><span class="spin"></span>Processing…</span>`;
 
@@ -1700,6 +1519,7 @@ async function submitOrder(){
     window.location.href = `/confirmation?orderId=${order._id}`;
   }catch(err){
     toast('Error: ' + err.message, 'error');
+    submitBtn.disabled=false;
     submitBtn.classList.remove('loading');
     submitBtn.innerHTML = '<span>Confirm Purchase</span>';
   }
@@ -1731,10 +1551,10 @@ async function loadRelated(){
       card.className = 'rel-card';
       card.dataset.cursor = '';
       card.innerHTML = `
-        <div class="rel-img"><img src="${img}" alt="" loading="lazy" /></div>
+        <div class="rel-img"><img src="${esc(img)}" alt="${esc(p.name)}" loading="lazy" /></div>
         <div class="rel-info">
           <h4>${esc(p.name)}</h4>
-          <div class="p">${Number(p.promoPercent) > 0 ? `<s style="opacity:.55">${esc(String(p.price))} TND</s> <strong style="color:#ff6262">${Number(p.salePrice ?? p.price).toFixed(2)} TND</strong>` : `${esc(String(p.price))} TND`} · ${esc(p.category || 'Limited')}</div>
+          <div class="p">${esc(String(p.price))} TND · ${esc(p.category || 'Limited')}</div>
         </div>
       `;
       card.addEventListener('click', ()=>{
@@ -1744,7 +1564,7 @@ async function loadRelated(){
 
       setTimeout(()=>card.classList.add('in'), 100 + i * 120);
     });
-    ScrollTrigger.refresh();
+
   }catch(_){ /* silent */ }
 }
 
@@ -1756,12 +1576,6 @@ async function hydrateStorefrontLinks(){
     const response = await fetch('/api/storefront-settings', { cache: 'no-store' });
     if(!response.ok) return;
     const settings = await response.json();
-    const parsedShipping = Number(settings.shippingFee);
-    if (Number.isFinite(parsedShipping) && parsedShipping >= 0) {
-      val10ShippingFee = parsedShipping;
-      const shippingDisplay = document.getElementById('product-shipping-fee');
-      if (shippingDisplay) shippingDisplay.textContent = `${val10ShippingFee.toFixed(2)} TND`;
-    }
     document.querySelectorAll('[data-store-link]').forEach(link=>{
       const key = link.dataset.storeLink;
       const value = key === 'contact' && settings.contactEmail ? `mailto:${settings.contactEmail}` : settings[key];
@@ -1772,6 +1586,7 @@ async function hydrateStorefrontLinks(){
 }
 
 window.addEventListener('DOMContentLoaded', ()=>{
+  valioInit();
   loadProduct();
   hydrateStorefrontLinks();
 });
