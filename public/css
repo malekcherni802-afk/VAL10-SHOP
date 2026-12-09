@@ -1,0 +1,555 @@
+/* VALIO — GOTHIC LUXURY DESIGN SYSTEM */
+
+:root {
+  --val-black: #080808;
+  --val-charcoal: #101010;
+  --val-surface: #161616;
+  --val-ivory: #e8e5df;
+  --val-silver: #bdbdbd;
+  --val-muted: #999999;
+  --val-border: rgba(255,255,255,.11);
+  --val-ease: cubic-bezier(.22,1,.36,1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--val-black);
+  color: var(--val-ivory);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--val-ivory);
+  color: var(--val-black);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 1px solid var(--val-ivory);
+  outline-offset: 4px;
+}
+
+/* SIGNATURE METALLIC LOGO */
+
+.valio-signature {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  perspective: 600px;
+  flex-shrink: 0;
+  position: relative;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.valio-rotor {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: valio-revolution 7s infinite;
+  animation-play-state: paused;
+}
+
+.valio-signature.is-visible .valio-rotor {
+  animation-play-state: running;
+}
+
+.valio-face {
+  position: absolute;
+  inset: 0;
+  display: block;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.valio-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.valio-front {
+  transform: translateZ(2px);
+}
+
+.valio-back {
+  transform: rotateY(180deg) translateZ(2px);
+}
+
+.valio-signature.is-static .valio-rotor {
+  animation: none;
+}
+
+@keyframes valio-revolution {
+  0%, 12% {
+    transform: rotateY(0deg);
+  }
+  47%, 55% {
+    transform: rotateY(180deg);
+  }
+  90%, 100% {
+    transform: rotateY(360deg);
+  }
+}
+
+.valio-signature--loader {
+  width: 100px;
+  height: 100px;
+}
+
+.valio-signature--footer {
+  width: 54px;
+  height: 54px;
+}
+
+/* PREMIUM NAVIGATION */
+
+.valio-nav {
+  background: rgba(8,8,8,.55);
+  border-bottom: 1px solid transparent;
+  transition:
+    background .45s var(--val-ease),
+    border-color .45s var(--val-ease);
+}
+
+.valio-nav.is-scrolled {
+  background: rgba(8,8,8,.94);
+  border-bottom-color: var(--val-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.valio-link {
+  position: relative;
+  text-decoration: none;
+}
+
+.valio-link::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--val-silver);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform .45s var(--val-ease);
+}
+
+.valio-link:hover::after,
+.valio-link:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* PREMIUM BUTTONS */
+
+.valio-button {
+  position: relative;
+  overflow: hidden;
+  background: var(--val-ivory);
+  color: var(--val-black);
+  border: 1px solid var(--val-ivory);
+  transition:
+    background .3s var(--val-ease),
+    color .3s var(--val-ease),
+    border-color .3s var(--val-ease);
+}
+
+.valio-button:hover:not(:disabled) {
+  background: var(--val-black);
+  color: var(--val-ivory);
+}
+
+.valio-button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+/* EDITORIAL REVEALS */
+
+.valio-motion .valio-reveal:not(.is-revealed) {
+  opacity: 0;
+  transform: translateY(22px);
+}
+
+.valio-reveal {
+  transition:
+    opacity .75s var(--val-ease),
+    transform .75s var(--val-ease);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.valio-reveal.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* SUBTLE PAGE ENTRANCE */
+
+@keyframes valio-page-enter {
+  from { opacity: .35; }
+  to { opacity: 1; }
+}
+
+.valio-page-enter {
+  animation: valio-page-enter .35s ease-out both;
+}
+
+/* MAGNETIC INTERACTION */
+/* HERO SLIDESHOW */
+
+#hero-banner {
+  height: 92vh;
+  height: 92svh;
+  min-height: 440px;
+  max-height: 1100px;
+  background: var(--val-black);
+}
+
+#hero-slides > div {
+  transition: opacity 1s var(--val-ease);
+}
+
+#hero-dots button {
+  min-width: 10px;
+  min-height: 3px;
+  position: relative;
+}
+
+#hero-dots button::before {
+  content: "";
+  position: absolute;
+  inset: -10px -3px;
+}
+
+#hero-prev,
+#hero-next {
+  border-color: rgba(255,255,255,.20);
+  background: rgba(8,8,8,.35);
+}
+
+/* HOMEPAGE PRODUCT CARDS */
+
+.product-card {
+  transition: transform .55s var(--val-ease);
+}
+
+.product-card img {
+  filter: none;
+  transition: transform .9s var(--val-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .product-card:hover {
+    transform: translateY(-3px);
+  }
+
+  .product-card:hover img {
+    transform: scale(1.045);
+  }
+}
+
+.color-swatch.active {
+  border-color: var(--val-ivory);
+  box-shadow:
+    0 0 0 2px var(--val-black),
+    0 0 0 3px var(--val-silver);
+  transform: scale(1.06);
+}
+
+.size-pill.in-stock {
+  border-color: rgba(232,229,223,.30);
+  color: var(--val-silver);
+}
+
+.color-swatch:not(.sold-out):hover {
+  transform: scale(1.1);
+}
+
+/* PRODUCT PAGE — NEUTRAL CINEMATIC STUDIO */
+
+body.valio-product {
+  --bg: #080808;
+  --fg: #e8e5df;
+  --accent: #e8e5df;
+  --gold: #bdbdbd;
+  --accent2: #b65a5a;
+  --muted: #999;
+  --border: rgba(255,255,255,.11);
+}
+
+.valio-product .orb,
+.valio-product .stage-ring,
+.valio-product .stage-chip,
+.valio-product .hud-badge {
+  display: none;
+  animation: none;
+}
+
+.valio-product .grain {
+  opacity: .018;
+  animation: none;
+}
+
+.valio-product .scroll-progress {
+  height: 1px;
+  background: var(--val-silver);
+  box-shadow: none;
+}
+
+.valio-product .stage {
+  background:
+    radial-gradient(
+      ellipse at 50% 42%,
+      #202020 0%,
+      #111111 36%,
+      #080808 76%
+    );
+  border: 1px solid rgba(255,255,255,.065);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.valio-product .stage-glow {
+  background:
+    radial-gradient(
+      ellipse,
+      rgba(255,255,255,.09),
+      transparent 70%
+    );
+  box-shadow: none;
+  filter: blur(28px);
+  opacity: .55;
+}
+
+.valio-product .stage-floor {
+  background:
+    radial-gradient(
+      ellipse,
+      rgba(0,0,0,.75),
+      transparent 72%
+    );
+  filter: blur(12px);
+}
+
+.valio-product .product-img {
+  filter: none;
+}
+
+.valio-product .nav {
+  mix-blend-mode: normal;
+  padding: 8px 40px;
+}
+
+.valio-product .nav.shrink {
+  padding: 4px 40px;
+}
+
+.valio-product .cursor-dot {
+  width: 4px;
+  height: 4px;
+  background: var(--val-ivory);
+}
+
+.valio-product .cursor-ring {
+  width: 26px;
+  height: 26px;
+  border-color: rgba(232,229,223,.65);
+  mix-blend-mode: normal;
+  box-shadow: none;
+}
+
+.valio-product .cursor-ring.is-hover {
+  width: 44px;
+  height: 44px;
+  border-color: var(--val-silver);
+}
+
+.valio-product .sw.active {
+  border-color: var(--val-ivory);
+  box-shadow:
+    0 0 0 2px var(--val-black),
+    0 0 0 3px var(--val-silver);
+}
+
+.valio-product .sz.active {
+  background: var(--val-ivory);
+  color: var(--val-black);
+  border-color: var(--val-ivory);
+  box-shadow: none;
+}
+
+.valio-product .cta {
+  background: var(--val-ivory);
+  color: var(--val-black);
+  border: 1px solid var(--val-ivory);
+  box-shadow: none;
+}
+
+.valio-product .cta::before {
+  display: none;
+}
+
+.valio-product .cta:hover:not(:disabled):not(.disabled) {
+  background: #080808;
+  color: var(--val-ivory);
+  box-shadow: none;
+}
+
+.valio-product .cta.disabled,
+.valio-product .cta:disabled {
+  background: #161616;
+  color: #777;
+  border-color: #303030;
+}
+
+.valio-product .rv,
+.valio-product .viewer-col,
+.valio-product .info-col {
+  opacity: 1;
+  transform: none;
+}
+
+.valio-product .info-name .split > span {
+  transform: none;
+}
+
+/* LOADING EXPERIENCE */
+
+.valio-product .preloader {
+  background: var(--val-black);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity .3s ease,
+    visibility .3s ease;
+}
+
+.valio-product .preloader.valio-loading {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.valio-loader-line {
+  width: 70px;
+  height: 1px;
+  background: #292929;
+  position: relative;
+  overflow: hidden;
+}
+
+.valio-loader-line::after {
+  content: "";
+  position: absolute;
+  height: 100%;
+  width: 35%;
+  background: var(--val-silver);
+  animation: valio-loading-line 1s ease-in-out infinite;
+}
+
+@keyframes valio-loading-line {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+body:not(.valio-custom-cursor) {
+  cursor: auto;
+}
+
+body:not(.valio-custom-cursor) .cursor-dot,
+body:not(.valio-custom-cursor) .cursor-ring {
+  display: none;
+}
+
+input,
+textarea,
+select {
+  cursor: auto;
+}
+
+/* MOBILE */
+
+@media (max-width: 767px) {
+  .valio-signature {
+    width: 48px;
+    height: 48px;
+  }
+
+  .valio-signature--loader {
+    width: 85px;
+    height: 85px;
+  }
+
+  #hero-banner {
+    height: 82vh;
+    height: 82svh;
+    min-height: 390px;
+  }
+
+  .valio-product .nav,
+  .valio-product .nav.shrink {
+    padding: 7px 20px;
+  }
+
+  .valio-product .product-shell {
+    padding-top: 90px;
+    gap: 32px;
+  }
+
+  .valio-product .stage-chip {
+    display: none;
+  }
+
+  .valio-product .scene,
+  .valio-product .product-wrap {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .valio-rotor,
+  .valio-loader-line::after,
+  .valio-page-enter {
+    animation: none !important;
+  }
+
+  .valio-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .valio-product .scene,
+  .valio-product .product-wrap,
+  .valio-product .product-img {
+    transform: none !important;
+  }
+
+  [data-valio-magnetic] {
+    translate: none !important;
+  }
+}
+
+[data-valio-magnetic] {
+  translate: var(--mag-x, 0px) var(--mag-y, 0px);
+  transition: translate .35s var(--val-ease);
+}
