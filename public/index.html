@@ -533,7 +533,7 @@ function goToSlide(index) {
     if (!_ssSlides.length) return;
     _ssCurrent = ((index % _ssSlides.length) + _ssSlides.length) % _ssSlides.length;
     slideEls.forEach((el, i) => {
-        if (i === _ssCurrent && !el.style.backgroundImage) {
+        if (heroVisible && i === _ssCurrent && !el.style.backgroundImage) {
             el.style.backgroundImage = 'url(' + JSON.stringify(el.dataset.photo) + ')';
         }
         el.style.opacity = i === _ssCurrent ? '1' : '0';
@@ -555,12 +555,20 @@ function goToSlide(index) {
 }
 
 function slideshowStep(dir)   { goToSlide(_ssCurrent + dir); restartAutoAdvance(); }
-function startAutoAdvance() { clearInterval(_ssTimer); if (_ssSlides.length > 1 && !document.hidden && !valReduced.matches && !heroPaused) _ssTimer = setInterval(() => goToSlide(_ssCurrent + 1), SS_INTERVAL); }
+function startAutoAdvance() { clearInterval(_ssTimer); if (heroVisible && _ssSlides.length > 1 && !document.hidden && !valReduced.matches && !heroPaused) _ssTimer = setInterval(() => goToSlide(_ssCurrent + 1), SS_INTERVAL); }
 let heroPaused=false;
+let heroVisible = !('IntersectionObserver' in window);
 function restartAutoAdvance() { clearInterval(_ssTimer); startAutoAdvance(); }
 
 const heroEl = document.getElementById('hero-banner');
 if (heroEl) {
+    if ('IntersectionObserver' in window) {
+        new IntersectionObserver(([entry]) => {
+            heroVisible = entry.isIntersecting && entry.intersectionRatio >= .12;
+            if (heroVisible) goToSlide(_ssCurrent);
+            startAutoAdvance();
+        }, { threshold: [0, .12] }).observe(heroEl);
+    }
     heroEl.addEventListener('mouseenter', () => {heroPaused=true;clearInterval(_ssTimer);});
     heroEl.addEventListener('mouseleave', () => {heroPaused=false;startAutoAdvance();});
     heroEl.addEventListener('focusin',()=>{heroPaused=true;clearInterval(_ssTimer);});
