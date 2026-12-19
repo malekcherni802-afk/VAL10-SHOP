@@ -740,10 +740,14 @@ mongoose.connect(DB_URL, {
 .then(() => {
   app.listen(PORT, () => {
     // Prime the storefront once, outside the critical startup path.
-    listProducts(1, 100, 0).then(({ products }) => {
-      const first = products[0];
-      if (first && [...first.images, ...first.colors.map(c => c.image)].some(url => url?.startsWith('/media/'))) {
-        return photosFor(String(first._id), false);
+    listProducts(1, 100, 0).then(async ({ products }) => {
+      for (const p of products.slice(0, 6)) {
+        const src = p.colors.find(c => c.stock > 0)?.image || p.images[0];
+        const match = src?.match(/^\/media\/[a-f0-9]{24}\/(gallery|color)\/(\d+)/);
+        if (!match) continue;
+        const set = await photosFor(String(p._id), false);
+        const file = set?.files.get(match[1] + match[2]);
+        if (file) await preview(file, false);
       }
     }).catch(err => console.warn('Catalog warm-up failed', err.name, err.code));
     getSlides().then(({ slides }) => {
@@ -1339,7 +1343,11 @@ async function listProducts(page, limit, skip) {
         { $limit: limit }, compactProduct]).option({ maxTimeMS: 8000 }),
       Product.countDocuments().maxTimeMS(8000)
     ]);
-    const products = rows.map(present);
+    const cardUrl = src => src?.startsWith('/media/') && src.includes('?v=') ? src + '&view=card' : src;
+    const products = rows.map(present).map(p => ({
+      ...p, images: p.images.map(cardUrl),
+      colors: p.colors.map(c => ({ ...c, image: cardUrl(c.image) }))
+    }));
     return { products, total, page, limit };
   });
 }
@@ -1441,6 +1449,24 @@ async function photosFor(id, banner) {
   photoSets.set(key, item);
   return item.value;
 }
+// Only resize storefront cards and slides. Keep product zoom at its original resolution.
+let sharp;
+try {
+  sharp = require('sharp');
+  sharp.concurrency(1);
+  sharp.cache({ memory: 8, files: 0, items: 16 });
+} catch { console.warn('Using original media without previews'); }
+function preview(file, slide) {
+  if (!sharp || file.type === 'gif' || file.body.length < 12000) return file;
+  if (!file.preview) {
+    file.preview = sharp(file.body, { limitInputPixels: 16000000 })
+      .rotate().resize({ width: slide ? 1280 : 640, withoutEnlargement: true })
+      .webp({ quality: slide ? 81 : 79, effort: 2 }).toBuffer()
+      .then(body => body.length < file.body.length ? { type: 'webp', body } : file)
+      .catch(() => file);
+  }
+  return file.preview;
+}
 app.get('/media/:id/:kind/:index', async (req, res) => {
   const { id, kind, index } = req.params;
   if (!/^[a-f0-9]{24}$/.test(id) || !['gallery', 'color', 'slide'].includes(kind) ||
@@ -1450,7 +1476,9 @@ app.get('/media/:id/:kind/:index', async (req, res) => {
     const file = set?.files.get(kind + index);
     if (!file) return res.sendStatus(404);
     res.set('Cache-Control', req.query.v === set.version ? 'public, max-age=86400' : 'no-cache');
-    res.type('image/' + file.type).send(file.body);
+    const output = kind === 'slide' || req.query.view === 'card'
+      ? await preview(file, kind === 'slide') : file;
+    res.type('image/' + output.type).send(output.body);
   } catch (err) {
     console.error('Media read failed', err.name);
     res.sendStatus(503);
