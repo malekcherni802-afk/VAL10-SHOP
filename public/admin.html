@@ -534,6 +534,7 @@ textarea { resize: vertical; min-height: 72px; }
       </div>
     </div>
     <div class="modal-footer">
+      <span id="product-save-status" role="status" style="flex:1;font-size:.8rem"></span>
       <button class="btn" onclick="closeModal()">Cancel</button>
       <button type="button" class="btn btn-primary" id="save-product-btn" onclick="saveProduct()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
@@ -620,18 +621,50 @@ function updateStats() {
 }
 
 /* ─── Products ────────────────────────────────────────────────── */
+let productsRequest = null;
 async function fetchProducts() {
+  productsRequest?.abort();
+  const controller = new AbortController();
+  productsRequest = controller;
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  const tbody = document.getElementById('products-body');
+  if (!allProducts.length) tbody.innerHTML = '<tr><td colspan="7" class="loading-state">Loading products…</td></tr>';
   try {
-    const res  = await fetch(`${API}/products`, { cache: 'no-store' });
+    const res  = await fetch(`${API}/products`, { cache: 'no-store', signal: controller.signal });
+    if (res.status === 401) throw new Error('Sign in again to load products.');
     if (!res.ok) throw new Error(`Server error ${res.status}`);
     const data = await res.json();
-    // FIX: handle paginated response { products, total }
-    allProducts = Array.isArray(data) ? data : (data.products || []);
+    if (productsRequest !== controller) return;
+    const rows = Array.isArray(data) ? data : data.products;
+    if (!Array.isArray(rows)) throw new Error('Invalid product list.');
+    allProducts = rows;
     renderProducts();
     document.getElementById('product-count').textContent = `${allProducts.length} items`;
+    document.getElementById('stat-products').textContent = allProducts.length;
   } catch (e) {
-    toast('Failed to load products', 'error');
+    if (productsRequest !== controller) return;
+    const message = controller.signal.aborted ? 'Loading products timed out.' : 'Cannot load products. ' + e.message;
+    if (!allProducts.length) tbody.innerHTML = `<tr><td colspan="7" class="loading-state">${escHtml(message)} <button class="btn btn-sm" onclick="fetchProducts()">Retry</button></td></tr>`;
+    toast(message, 'error');
+  } finally {
+    clearTimeout(timeout);
+    if (productsRequest === controller) productsRequest = null;
   }
+}
+
+function showSavedProduct(data) {
+  productsRequest?.abort();
+  productsRequest = null;
+  const index = allProducts.findIndex(p => p._id === data._id);
+  if (index < 0) allProducts.unshift(data);
+  else allProducts[index] = data;
+  renderProducts();
+  document.getElementById('product-count').textContent = `${allProducts.length} items`;
+  document.getElementById('stat-products').textContent = allProducts.length;
+}
+
+function photoPreview(src) {
+  return src?.startsWith('/media/') && src.includes('?v=') ? src + '&view=card' : src;
 }
 
 /*
@@ -667,7 +700,7 @@ function renderProducts() {
   tbody.innerHTML = allProducts.map(p => {
     const firstImg = p.colors?.find(c=>c.image)?.image || p.images?.[0] || '';
     const thumb = firstImg
-      ? `<img class="prod-thumb" src="${escHtml(firstImg)}" alt="" />`
+      ? `<img class="prod-thumb" loading="lazy" src="${escHtml(photoPreview(firstImg))}" alt="" />`
       : `<div class="prod-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--muted)">?</div>`;
 
     const dots = (p.colors || []).map(c =>
@@ -717,6 +750,7 @@ function openAddModal() {
   document.getElementById('product-modal').classList.add('open');
 }
 
+let editPhotoRevision;
 function openEditModal(id) {
   const p = allProducts.find(x => x._id === id);
   if (!p) return;
@@ -724,6 +758,7 @@ function openEditModal(id) {
   document.getElementById('modal-title').textContent = 'EDIT PRODUCT';
   clearForm();
   document.getElementById('edit-product-id').value  = id;
+  editPhotoRevision = p.photoRevision;
   document.getElementById('save-promotion-btn').hidden = false;
   document.getElementById('save-promotion-btn').style.display = 'inline-flex';
   document.getElementById('f-name').value           = p.name        || '';
@@ -761,6 +796,8 @@ function closeModal() {
 }
 
 function clearForm() {
+  editPhotoRevision = undefined;
+  document.getElementById('product-save-status').textContent = '';
   document.getElementById('save-promotion-btn').hidden = true;
   document.getElementById('save-promotion-btn').style.display = 'none';
   setPromoStatus('');
@@ -858,7 +895,7 @@ function addColorRow(data = {}) {
   const safeImage = escHtml(imgSrc);
 
   const imgTag = `<img class="color-img-preview"
-    src="${safeImage || 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='}"
+    src="${escHtml(photoPreview(imgSrc)) || 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='}"
     data-base64="${safeImage}"
     style="${imgSrc ? '' : 'opacity:0.15'}" />`;
 
@@ -940,7 +977,7 @@ function addColorRow(data = {}) {
 function readColorsFromDOM() {
   return Array.from(document.querySelectorAll('#colors-list .color-row')).map(row => {
     const imgEl = row.querySelector('.color-img-preview');
-    const image = (imgEl?.dataset?.base64 && imgEl.dataset.base64.length > 10) ? imgEl.dataset.base64 : '';
+    const image = imgEl?.dataset?.base64 || '';
     const name  = row.querySelector('.color-name')?.value?.trim()  || '';
     const hex   = row.querySelector('.color-hex')?.value?.trim()   || '#000000';
     const stock = parseInt(row.querySelector('.color-stock')?.value, 10) || 0;
@@ -979,7 +1016,7 @@ function renderGallery() {
   list.replaceChildren();
   galleryImages.forEach((src,index)=>{
     const box=document.createElement('div'); box.className='gallery-item';
-    const img=document.createElement('img'); img.src=src; img.alt=`Product photo ${index+1}`;
+    const img=document.createElement('img'); img.loading='lazy'; img.src=photoPreview(src); img.alt=`Product photo ${index+1}`;
     const remove=document.createElement('button'); remove.type='button'; remove.className='btn btn-danger btn-sm'; remove.textContent='Remove';
     remove.onclick=()=>{galleryImages.splice(index,1);renderGallery();};
     box.append(img,remove); list.append(box);
@@ -1048,10 +1085,11 @@ function readPricing() {
 }
 async function productSaveRequest(url, method, payload) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const body = JSON.stringify(payload);
+  const timer = setTimeout(() => controller.abort(), body.length > 100000 ? 45000 : 18000);
   try {
-    const res = await fetch(url, {method, credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:controller.signal});
-    const data = await res.json().catch(() => null);
+    const res = await fetch(url, {method, credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json'}, body, signal:controller.signal});
+    const data = await res.json().catch(err => { if (err.name === 'AbortError') throw err; return null; });
     if (res.status === 401) throw new Error('Admin authentication expired. Reload and sign in again.');
     if (res.status === 403) throw new Error(data?.error || 'Request blocked. Open the admin on the official HTTPS website.');
     if (res.status === 404 && method === 'PATCH') throw new Error('Pricing API unavailable. Deploy the updated server.js and admin.html together.');
@@ -1071,9 +1109,7 @@ async function savePromotion() {
   setPromoStatus('Saving promotion…');
   try {
     const updated = await productSaveRequest(`${API}/products/${encodeURIComponent(id)}/pricing`, 'PATCH', pricing);
-    const index = allProducts.findIndex(p => p._id === id);
-    if (index >= 0) allProducts[index] = updated;
-    renderProducts();
+    showSavedProduct(updated);
     document.getElementById('f-price').value = updated.price;
     document.getElementById('f-sale').value = updated.salePrice ?? '';
     updatePromoPreview();
@@ -1115,10 +1151,10 @@ async function saveProduct() {
   let salePrice;
   try { salePrice = readPricing().salePrice; } catch (err) { setPromoStatus(err.message,true); toast(err.message,'error'); return; }
   const payload = { name, price, salePrice, category, description, sizes, colors, images: [...galleryImages] };
+  if (id && editPhotoRevision != null) payload.photoRevision = editPhotoRevision;
 
   // Payload size guard
   const sizeKB = new Blob([JSON.stringify(payload)]).size / 1024;
-  console.log(`📦 Payload: ${sizeKB.toFixed(1)} KB | Sizes: ${JSON.stringify(sizes)} | Colors: ${colors.length}`);
 
   if (sizeKB > 14000) {
     toast(`Payload too large (${sizeKB.toFixed(0)} KB). Reduce image sizes.`, 'error');
@@ -1130,17 +1166,20 @@ async function saveProduct() {
   const method = isEdit ? 'PUT' : 'POST';
 
   setProductSaveBusy(true);
-  setPromoStatus('Saving product…');
+  const status = document.getElementById('product-save-status');
+  status.style.color = 'var(--accent)';
+  status.textContent = 'Saving product…';
   try {
     const data = await productSaveRequest(url, method, payload);
+    showSavedProduct(data);
+    status.textContent = '';
     toast(isEdit ? 'Product updated ✓' : 'Product added ✓');
     setProductSaveBusy(false);
     closeModal();
-    await fetchProducts();
-    updateStats();
   } catch (err) {
     const message = err.name === 'AbortError' ? 'Request timed out. Check saved products before retrying.' : err.message;
-    setPromoStatus(message,true);
+    status.style.color = 'var(--accent2)';
+    status.textContent = message;
     toast(message,'error');
   } finally { setProductSaveBusy(false); }
 }
