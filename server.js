@@ -739,6 +739,17 @@ mongoose.connect(DB_URL, {
 })
 .then(() => {
   app.listen(PORT, () => {
+    // Prime the storefront once, outside the critical startup path.
+    listProducts(1, 100, 0).then(({ products }) => {
+      const first = products[0];
+      if (first && [...first.images, ...first.colors.map(c => c.image)].some(url => url?.startsWith('/media/'))) {
+        return photosFor(String(first._id), false);
+      }
+    }).catch(err => console.warn('Catalog warm-up failed', err.name, err.code));
+    getSlides().then(({ slides }) => {
+      const ref = slides[0]?.imageUrl.match(/^\/media\/([a-f0-9]{24})\//);
+      if (ref) return photosFor(ref[1], true);
+    }).catch(err => console.warn('Banner warm-up failed', err.name, err.code));
     console.log(
       `VAL10 storefront listening on port ${PORT}.`
     );
@@ -791,6 +802,7 @@ const colorVariantSchema = new mongoose.Schema({
 });
 
 const productSchema = new mongoose.Schema({
+  photoRevision: { type: Number, default: 1 },
   name: {
     type: String,
     required: true,
@@ -1239,117 +1251,209 @@ async function sendNewOrderPush(order) {
   }
 }
 
-// PUBLIC PRODUCT API
-
-app.get('/api/products', async (req, res) => {
-  try {
-    const {
-      page,
-      limit,
-      skip
-    } = parsePagination(req.query, 100);
-
-    const [products, total] = await Promise.all([
-      Product.find()
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-
-      Product.countDocuments()
-    ]);
-
-    res.json({
-      products: products.map(productToPublic),
-      total,
-      page,
-      limit
-    });
-
-  } catch (error) {
-    console.error(
-      'GET /api/products failed:',
-      error.message
-    );
-
-    res.status(500).json({
-      error: 'Unable to load products.'
-    });
-  }
+// Public catalog: project embedded photos to short references on MongoDB.
+// Admin editing continues to use the original full documents.
+app.get('/health', (_req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.set('Cache-Control', 'no-store').status(ready ? 200 : 503).type('text').send(ready ? 'ok' : 'offline');
 });
 
-app.get('/api/products/:id', async (req, res) => {
-  if (!requireValidObjectId(req.params.id, res)) {
-    return;
-  }
-
-  try {
-    const product =
-      await Product.findById(req.params.id).lean();
-
-    if (!product) {
-      return res.status(404).json({
-        error: 'Product not found.'
-      });
-    }
-
-    res.json(productToPublic(product));
-
-  } catch (error) {
-    console.error(
-      'GET product failed:',
-      error.message
-    );
-
-    res.status(500).json({
-      error: 'Unable to load this product.'
-    });
-  }
-});
-
-// PUBLIC BANNER API
-
-app.get('/api/banner', async (req, res) => {
-  try {
-    const banner = await Banner.findOne()
-      .sort({ updatedAt: -1 })
-      .lean();
-
-    const slides = (
-      banner && Array.isArray(banner.slides)
-        ? banner.slides
-        : []
-    ).flatMap(slide => {
-      try {
-        return [{
-          imageUrl: cleanImageSource(
-            slide.imageUrl,
-            'Banner image'
-          ),
-
-          linkUrl: cleanLink(slide.linkUrl),
-
-          caption: String(
-            slide.caption || ''
-          ).slice(0, 240)
-        }];
-
-      } catch (_) {
-        return [];
+const catalog = new Map();
+const photoSets = new Map();
+let photoBytes = 0;
+const photoLimit = 48 * 1024 * 1024;
+function remember(key, read) {
+  let entry = catalog.get(key);
+  if (entry && Date.now() < entry.until) return entry.value;
+  entry = { until: Infinity };
+  entry.value = Promise.resolve().then(read).then(data => {
+    entry.until = Date.now() + 20000;
+    return data;
+  }).catch(err => {
+    if (catalog.get(key) === entry) catalog.delete(key);
+    throw err;
+  });
+  if (catalog.size >= 128) catalog.delete(catalog.keys().next().value);
+  catalog.set(key, entry);
+  return entry.value;
+}
+function discardPhotos(key) {
+  const item = photoSets.get(key);
+  if (item) photoBytes -= item.bytes;
+  photoSets.delete(key);
+}
+app.use((req, res, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+      (req.path.startsWith('/admin/api/') || req.path === '/api/orders')) {
+    res.once('finish', () => {
+      if (res.statusCode >= 400) return;
+      catalog.clear();
+      if (req.path.startsWith('/admin/api/banner') ||
+          (req.method === 'PUT' || req.method === 'DELETE') && req.path.startsWith('/admin/api/products')) {
+        photoSets.clear();
+        photoBytes = 0;
       }
     });
+  }
+  next();
+});
 
-    res.json({ slides });
-
-  } catch (error) {
-    console.error(
-      'GET banner failed:',
-      error.message
-    );
-
-    res.status(500).json({
-      error: 'Unable to load the storefront banner.'
+// Keep remote and local URLs. Replace only data URLs before leaving MongoDB.
+function refFor(field) {
+  return { $cond: [
+    { $regexMatch: { input: { $ifNull: [field, ''] }, regex: '^data:image/', options: 'i' } },
+    '@photo', field
+  ] };
+}
+const compactProduct = {
+  $project: {
+    name: 1, price: 1, salePrice: 1, category: 1, description: 1,
+    sizes: 1, createdAt: 1, photoRevision: 1,
+    images: { $map: { input: { $ifNull: ['$images', []] }, as: 'img', in: refFor('$$img') } },
+    colors: { $map: { input: { $ifNull: ['$colors', []] }, as: 'color',
+      in: { name: '$$color.name', hex: '$$color.hex', stock: '$$color.stock', image: refFor('$$color.image') }
+    } }
+  }
+};
+function imageRef(src, id, kind, i, version) {
+  if (src !== '@photo') return src;
+  return '/media/' + id + '/' + kind + '/' + i + '?v=' + encodeURIComponent(version || 1);
+}
+function present(p) {
+  const { photoRevision, ...item } = p;
+  item.images = (p.images || []).map((src, i) => imageRef(src, p._id, 'gallery', i, photoRevision));
+  item.colors = (p.colors || []).map((c, i) => ({
+    ...c, image: imageRef(c.image, p._id, 'color', i, photoRevision)
+  }));
+  const product = productToPublic(item);
+  // Public clients need availability only. Admin and checkout retain exact quantities.
+  for (const variant of [...product.sizes, ...product.colors]) {
+    variant.stock = Number(variant.stock > 0);
+  }
+  return product;
+}
+async function listProducts(page, limit, skip) {
+  return remember('list:' + page + ':' + limit, async () => {
+    const [rows, total] = await Promise.all([
+      Product.aggregate([{ $sort: { createdAt: -1, _id: -1 } }, { $skip: skip },
+        { $limit: limit }, compactProduct]).option({ maxTimeMS: 8000 }),
+      Product.countDocuments().maxTimeMS(8000)
+    ]);
+    const products = rows.map(present);
+    return { products, total, page, limit };
+  });
+}
+function getPiece(id) {
+  return remember('piece:' + id, async () => {
+    const [p] = await Product.aggregate([{ $match: { _id: new mongoose.Types.ObjectId(id) } },
+      compactProduct]).option({ maxTimeMS: 8000 });
+    return p ? present(p) : null;
+  });
+}
+function getSlides() {
+  return remember('banner', async () => {
+    const [banner] = await Banner.aggregate([
+      { $sort: { updatedAt: -1 } }, { $limit: 1 },
+      { $project: { updatedAt: 1, slides: { $map: { input: '$slides', as: 's',
+        in: { imageUrl: refFor('$$s.imageUrl'), linkUrl: '$$s.linkUrl', caption: '$$s.caption' }
+      } } } }
+    ]).option({ maxTimeMS: 8000 });
+    const slides = (banner?.slides || []).flatMap((s, i) => {
+      try {
+        const url = imageRef(s.imageUrl, banner._id, 'slide', i, Number(banner.updatedAt));
+        return [{ imageUrl: cleanImageSource(url), linkUrl: cleanLink(s.linkUrl),
+          caption: String(s.caption || '').slice(0, 240) }];
+      } catch { return []; }
     });
+    return { slides };
+  });
+}
+function sendCatalog(label, read) {
+  return async (req, res) => {
+    const start = Date.now();
+    try {
+      const data = await read(req);
+      const ms = Date.now() - start;
+      res.set('Server-Timing', 'catalog;dur=' + ms);
+      res.set('Cache-Control', 'no-cache');
+      if (ms > 1000) console.log('Slow catalog read', label, ms, 'ms');
+      if (!data) return res.status(404).json({ error: 'Product not found.' });
+      res.json(data);
+    } catch (err) {
+      console.error('Catalog read failed', label, err.name, err.code);
+      res.status(503).json({ error: 'Shop unavailable. Please retry.' });
+    }
+  };
+}
+app.get('/api/products', sendCatalog('products', req => {
+  const { page, limit, skip } = parsePagination(req.query, 100);
+  return listProducts(page, limit, skip);
+}));
+app.get('/api/products/:id', (req, res, next) => {
+  if (requireValidObjectId(req.params.id, res)) next();
+}, sendCatalog('product', req => getPiece(req.params.id)));
+app.get('/api/banner', sendCatalog('banner', getSlides));
+
+// Share one read across simultaneous thumbnails and the full-size gallery.
+async function photosFor(id, banner) {
+  const key = (banner ? 'banner:' : 'product:') + id;
+  const prior = photoSets.get(key);
+  if (prior && prior.until > Date.now()) return prior.value;
+  discardPhotos(key);
+  const item = { bytes: 0, until: Infinity };
+  const started = Date.now();
+  item.value = (async () => {
+    const doc = banner
+      ? await Banner.findById(id).select('slides.imageUrl updatedAt').lean()
+      : await Product.findById(id).select('images colors.image photoRevision').lean();
+    if (!doc) return null;
+    const files = new Map();
+    const add = (kind, src, i) => {
+      if (typeof src !== 'string' || !/^data:image\//i.test(src)) return;
+      const match = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.exec(src);
+      if (!match || src.length > MAX_IMAGE_LENGTH) return;
+      const type = match[1].toLowerCase();
+      const body = Buffer.from(src.slice(match[0].length), 'base64');
+      if (!body.length) return;
+      files.set(kind + i, { body, type: type === 'jpg' ? 'jpeg' : type });
+    };
+    (doc.images || []).forEach((src, i) => add('gallery', src, i));
+    (doc.colors || []).forEach((c, i) => add('color', c.image, i));
+    (doc.slides || []).forEach((s, i) => add('slide', s.imageUrl, i));
+    const version = String((banner ? Number(doc.updatedAt) : doc.photoRevision) || 1);
+    return { files, version };
+  })().then(set => {
+    if (photoSets.get(key) === item) {
+      if (!set) discardPhotos(key);
+      else {
+        for (const file of set.files.values()) item.bytes += file.body.length;
+        photoBytes += item.bytes;
+        item.until = Date.now() + 1800000;
+        while (photoBytes > photoLimit || photoSets.size > 128) discardPhotos(photoSets.keys().next().value);
+      }
+    }
+    console.log('Media read', banner ? 'banner' : 'product', Date.now() - started, 'ms', item.bytes, 'bytes');
+    return set;
+  }).catch(err => {
+    if (photoSets.get(key) === item) discardPhotos(key);
+    throw err;
+  });
+  photoSets.set(key, item);
+  return item.value;
+}
+app.get('/media/:id/:kind/:index', async (req, res) => {
+  const { id, kind, index } = req.params;
+  if (!/^[a-f0-9]{24}$/.test(id) || !['gallery', 'color', 'slide'].includes(kind) ||
+      !/^(?:[0-9]|[12][0-9])$/.test(index)) return res.sendStatus(404);
+  try {
+    const set = await photosFor(id, kind === 'slide');
+    const file = set?.files.get(kind + index);
+    if (!file) return res.sendStatus(404);
+    res.set('Cache-Control', req.query.v === set.version ? 'public, max-age=86400' : 'no-cache');
+    res.type('image/' + file.type).send(file.body);
+  } catch (err) {
+    console.error('Media read failed', err.name);
+    res.sendStatus(503);
   }
 });
 
@@ -1641,6 +1745,7 @@ app.put(
 
       const payload =
         sanitizeProductPayload(incoming);
+      payload.photoRevision = Date.now();
 
       const activeOrders = await Order.find({
         productId: req.params.id,
@@ -2760,10 +2865,10 @@ app.get('/product', async (req, res) => {
 
   const id = req.query.id;
 
-  if (id && mongoose.isValidObjectId(id)) {
+  if (typeof id === 'string' && mongoose.isValidObjectId(id) && /bot|facebookexternalhit|whatsapp|twitter|linkedin|slack|discord|telegram/i.test(req.get('user-agent') || '')) {
     try {
       const product =
-        await Product.findById(id).lean();
+        await getPiece(id);
 
       if (product) {
         ogTitle = `VAL10 | ${product.name}`;
@@ -2792,6 +2897,9 @@ app.get('/product', async (req, res) => {
   const safeTitle = escHtml(ogTitle);
   const safeDesc = escHtml(ogDesc);
 
+  if (ogImage.startsWith('/') && process.env.RENDER_EXTERNAL_URL) {
+    ogImage = new URL(ogImage, process.env.RENDER_EXTERNAL_URL).href;
+  }
   const safeImage = ogImage
     ? escHtml(ogImage)
     : '';
