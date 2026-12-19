@@ -189,10 +189,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12" id="product-grid">
-            <div class="col-span-full flex flex-col items-center py-20">
-                <div class="w-10 h-10 border-2 border-white/20 border-t-white rounded-full animate-spin mb-4"></div>
-                <p class="text-[10px] tracking-[0.4em] text-gray-500 uppercase">Loading Archive...</p>
-            </div>
+            <noscript>Enable JavaScript to browse the collection.</noscript>
         </div>
     </main>
 
@@ -302,7 +299,7 @@ function buildSizePills(product) {
         const pill = document.createElement('span');
         pill.className   = `size-pill ${inStock ? 'in-stock' : 'no-stock'}`;
         pill.textContent = s.size;
-        pill.title       = inStock ? `${s.size} — ${s.stock} left` : `${s.size} — Sold Out`;
+        pill.title       = inStock ? `${s.size} — In Stock` : `${s.size} — Sold Out`;
         wrap.appendChild(pill);
     });
 
@@ -439,8 +436,10 @@ function buildProductCard(product) {
 /* ── Fetch & Render Products ────────────────────────────────────── */
 async function fetchProducts() {
     const grid = document.getElementById('product-grid');
+    const retry = grid.querySelector('button[onclick="fetchProducts()"]');
+    if (retry) retry.disabled = true;
     try {
-        const res = await fetch('/api/products');
+        const res = await fetch('/api/products', { signal: AbortSignal.timeout(12000) });
         if (!res.ok) throw new Error(`Server error ${res.status}`);
         const data     = await res.json();
         // FIX: server now returns { products: [...], total, page, limit }
@@ -462,14 +461,13 @@ async function fetchProducts() {
         console.error('fetchProducts error:', err);
         grid.innerHTML = `
             <div class="col-span-full text-center py-20">
-                <p class="text-red-900 text-[10px] uppercase tracking-widest mb-2">Archive Connection Error</p>
-                <p class="text-gray-600 text-[9px] mb-4">${escapeHTML(err.message)}</p>
+                <p class="text-red-900 text-[10px] uppercase tracking-widest mb-2">Collection temporarily unavailable</p>
                 <button onclick="fetchProducts()"
                         class="text-[10px] text-gray-500 hover:text-white uppercase tracking-widest border border-white/10 px-4 py-2 rounded transition">
                     Retry
                 </button>
             </div>`;
-        showToast('Failed to load products', 'error');
+
     }
 }
 
@@ -487,7 +485,7 @@ const SS_INTERVAL = 5000;
 function buildSlideEl(slide) {
     const div = document.createElement('div');
     div.className = 'absolute inset-0 transition-opacity duration-700 ease-in-out opacity-0';
-    div.style.backgroundImage    = `url("${slide.imageUrl.replace(/"/g, "%22")}")`;
+    div.dataset.photo = slide.imageUrl;
     div.style.backgroundSize     = 'cover';
     div.style.backgroundPosition = 'center';
     const a = document.createElement('a');
@@ -535,6 +533,9 @@ function goToSlide(index) {
     if (!_ssSlides.length) return;
     _ssCurrent = ((index % _ssSlides.length) + _ssSlides.length) % _ssSlides.length;
     slideEls.forEach((el, i) => {
+        if (i === _ssCurrent && !el.style.backgroundImage) {
+            el.style.backgroundImage = 'url(' + JSON.stringify(el.dataset.photo) + ')';
+        }
         el.style.opacity = i === _ssCurrent ? '1' : '0';
         el.style.zIndex  = i === _ssCurrent ? '1' : '0';
         el.style.pointerEvents=i===_ssCurrent?'auto':'none';
@@ -573,7 +574,7 @@ document.addEventListener('keydown', e => {
 
 async function fetchBanner() {
     try {
-        const res = await fetch('/api/banner');
+        const res = await fetch('/api/banner', { signal: AbortSignal.timeout(12000) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const banner = await res.json();
         const slides = Array.isArray(banner?.slides) && banner.slides.length

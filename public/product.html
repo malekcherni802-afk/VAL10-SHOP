@@ -797,7 +797,6 @@ body.valio-product{--bg:#080808;--fg:#e8e5df;--accent:#e8e5df;--gold:#bdbdbd;--a
 <body class="valio-product">
 
 <!-- ═══════════ Preloader ═══════════ -->
-<div class="preloader" id="preloader" aria-hidden="true"><span aria-hidden="true" class="valio-signature valio-signature--loader"><span class="valio-rotor" aria-hidden="true"><span class="valio-face valio-front"></span><span class="valio-face valio-back"></span></span></span><div class="valio-loader-line"></div><span class="pre-counter">VALIO STUDIO</span></div>
 
 <!-- ═══════════ Cursor / grain / progress / orbs ═══════════ -->
 <div class="grain"></div>
@@ -820,10 +819,7 @@ body.valio-product{--bg:#080808;--fg:#e8e5df;--accent:#e8e5df;--gold:#bdbdbd;--a
   <!-- 3D Stage -->
   <section class="viewer-col" id="viewer-col">
     <div class="stage" id="stage" data-cursor>
-      <div class="stage-loading" id="stage-loading">
-        <div class="stage-spinner"></div>
-        <span>Loading Piece</span>
-      </div>
+
 
       <div class="stage-glow" id="stage-glow"></div>
 
@@ -856,7 +852,7 @@ body.valio-product{--bg:#080808;--fg:#e8e5df;--accent:#e8e5df;--gold:#bdbdbd;--a
   <section class="info-col" id="info-col">
     <div class="info-head">
       <div class="info-cat" id="p-cat">Underground</div>
-      <h1 class="info-name" id="p-name"><span class="split"><span>Loading…</span></span></h1>
+      <h1 class="info-name" id="p-name"></h1>
       <div class="price-row">
         <span class="valio-product-price"><s id="p-original-price" hidden></s><span class="price"><span id="p-price">—</span><span class="cur">TND</span></span><span id="p-discount" hidden></span></span>
         <span class="stock-badge" id="stock-badge">
@@ -887,7 +883,7 @@ body.valio-product{--bg:#080808;--fg:#e8e5df;--accent:#e8e5df;--gold:#bdbdbd;--a
     </div>
 
     <div class="cta-wrap">
-      <button class="cta" id="acquire-btn" data-valio-magnetic data-cursor>
+      <button class="cta" id="acquire-btn" data-valio-magnetic data-cursor disabled>
         <span>Acquire Piece</span>
         <svg class="arr" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
           <path d="M5 12h14M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1101,10 +1097,7 @@ function valioReveal(nodes){
 }
 
 const stage=document.getElementById('stage'),scene=document.getElementById('scene'),productWrap=document.getElementById('product-wrap'),ttImg=document.getElementById('tt-img'),stageGlow=document.getElementById('stage-glow'),stageFloor=document.getElementById('stage-floor'),hudCount=document.getElementById('hud-count');
-const pre=document.getElementById('preloader'),nav=document.getElementById('nav'),progress=document.getElementById('progress');
-let loaderTimer;
-function finishValioLoader(){clearTimeout(loaderTimer);pre?.classList.remove('valio-loading');}
-if(!valReduced.matches){pre?.classList.add('valio-loading');loaderTimer=setTimeout(finishValioLoader,1300);}
+const nav=document.getElementById('nav'),progress=document.getElementById('progress');
 function updateProgress(){const max=document.documentElement.scrollHeight-innerHeight;progress.style.transform=`scaleX(${max>0?Math.min(1,Math.max(0,scrollY/max)):0})`;nav.classList.toggle('shrink',scrollY>60);}
 window.addEventListener('scroll',updateProgress,{passive:true});window.addEventListener('resize',updateProgress,{passive:true});updateProgress();
 const cursorDot=document.getElementById('c-dot'),cursorRing=document.getElementById('c-ring');
@@ -1118,7 +1111,7 @@ function stageTick(t){stageFrame=0;if(!canAnimate())return stopStage();currentX+
 function syncStage(){if(canAnimate()){if(!stageFrame)stageFrame=requestAnimationFrame(stageTick);}else stopStage();}
 stage.addEventListener('pointermove',e=>{if(!canAnimate()||e.pointerType!=='mouse')return;const r=stage.getBoundingClientRect();targetX=(e.clientX-r.left)/r.width-.5;targetY=(e.clientY-r.top)/r.height-.5;},{passive:true});stage.addEventListener('pointerleave',()=>{targetX=targetY=0;});
 if('IntersectionObserver' in window){const io=new IntersectionObserver(entries=>{stageVisible=entries.some(e=>e.isIntersecting);syncStage();},{threshold:.1});io.observe(stage);}
-document.addEventListener('visibilitychange',syncStage);valReduced.addEventListener?.('change',()=>{resetCursor();finishValioLoader();syncStage();});valFine.addEventListener?.('change',syncStage);
+document.addEventListener('visibilitychange',syncStage);valReduced.addEventListener?.('change',()=>{resetCursor();syncStage();});valFine.addEventListener?.('change',syncStage);
 
 /* ═══════════════════════════════════════════════════════════════
    8. LOAD PRODUCT
@@ -1133,7 +1126,7 @@ function valioDiscount(p) { return Number(((1 - valioPrice(p) / Number(p.price))
 async function loadProduct(){
   try{
     if(!productId) throw new Error('No product ID in URL');
-    const res = await fetch(`/api/products/${productId}`);
+    const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {signal: AbortSignal.timeout(12000)});
     if(!res.ok) throw new Error(`HTTP ${res.status}`);
     currentProduct = await res.json();
 
@@ -1217,19 +1210,17 @@ async function loadProduct(){
     updateSoldOutState();
     updateStockBadge();
 
-    /* Hide loader */
-    document.getElementById('stage-loading').classList.add('gone');
 
     revealProduct();
     /* Related */
     loadRelated();
 
   }catch(err){
-    finishValioLoader();
+    
     console.error('loadProduct error:', err);
-    document.getElementById('p-name').textContent = 'Product Not Found';
-    document.getElementById('p-desc').textContent = err.message;
-    document.getElementById('stage-loading').innerHTML = '<span>Not Found</span>';
+    document.getElementById('p-name').textContent = err.message === 'HTTP 404' ? 'Product Not Found' : 'Product unavailable';
+
+    document.getElementById('p-desc').innerHTML = '<a href="" style="text-decoration:underline">Retry</a> &nbsp; <a href="/#shop">Back to shop</a>';
   }
 }
 
@@ -1354,7 +1345,7 @@ function renderSizes(){
     const btn = document.createElement('button');
     btn.className = 'sz' + (sold ? ' sold' : '');
     btn.dataset.cursor = '';
-    btn.innerHTML = `${esc(s.size)}${sold ? '' : `<span class="stock-tip">${s.stock} left</span>`}`;
+    btn.textContent = s.size;
 
     if(!sold){
       btn.addEventListener('click', ()=>{
@@ -1384,7 +1375,7 @@ function renderSizes(){
    11. INTRO REVEAL
    ═══════════════════════════════════════════════════════════════ */
 function revealProduct(){
-  finishValioLoader();
+  
   document.getElementById('viewer-col').classList.add('in');document.getElementById('info-col').classList.add('in');
   if(valReduced.matches||!Element.prototype.animate)return;
   document.querySelectorAll('#p-name .split > span').forEach((word,i)=>word.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:600,delay:Math.min(i*60,180),easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
