@@ -1323,13 +1323,16 @@ function imageRef(src, id, kind, i, version) {
   if (src !== '@photo') return src;
   return '/media/' + id + '/' + kind + '/' + i + '?v=' + encodeURIComponent(version || 1);
 }
-function present(p) {
+function withPhotoLinks(p) {
   const { photoRevision, ...item } = p;
   item.images = (p.images || []).map((src, i) => imageRef(src, p._id, 'gallery', i, photoRevision));
   item.colors = (p.colors || []).map((c, i) => ({
     ...c, image: imageRef(c.image, p._id, 'color', i, photoRevision)
   }));
-  const product = productToPublic(item);
+  return productToPublic(item);
+}
+function present(p) {
+  const product = withPhotoLinks(p);
   // Public clients need availability only. Admin and checkout retain exact quantities.
   for (const variant of [...product.sizes, ...product.colors]) {
     variant.stock = Number(variant.stock > 0);
@@ -1562,6 +1565,68 @@ app.get('/api/orders/:id', async (req, res) => {
 
 // ADMIN GET PRODUCTS
 
+// Admin uses the same small media links as the shop but needs actual quantities.
+function adminProduct(p) {
+  return { ...withPhotoLinks(p), photoRevision: p.photoRevision || 1 };
+}
+
+function createdProduct(doc) {
+  const p = doc.toObject();
+  const compact = src => /^data:image\//i.test(src || '') ? '@photo' : src;
+  p.images = p.images.map(compact);
+  p.colors = p.colors.map(c => ({ ...c, image: compact(c.image) }));
+  return adminProduct(p);
+}
+
+// Never persist a generated thumbnail URL in place of its original image.
+const isPhotoLink = src => typeof src === 'string' && /^\/media\//.test(src);
+function stalePhoto() {
+  return Object.assign(new Error('Photos have changed. Refresh Products and reopen the editor.'), { statusCode: 409 });
+}
+async function productChanges(existing, payload) {
+  const patch = { ...payload };
+  const gallerySame = JSON.stringify(payload.images) === JSON.stringify(existing.images);
+  const colorsSame = payload.colors.length === existing.colors.length &&
+    payload.colors.every((c, i) => c.image === existing.colors[i].image);
+  if (gallerySame) delete patch.images;
+  if (colorsSame) {
+    delete patch.colors;
+    payload.colors.forEach((color, i) => {
+      for (const field of ['name', 'hex', 'stock']) {
+        if (color[field] !== existing.colors[i][field]) patch['colors.' + i + '.' + field] = color[field];
+      }
+    });
+  }
+  if (gallerySame && colorsSame) return patch;
+
+  // Read originals only when an edit moves or removes a referenced photo.
+  const links = new Map();
+  for (const src of [...existing.images, ...existing.colors.map(c => c.image)]) {
+    if (!isPhotoLink(src)) continue;
+    const [, , id, kind, position] = src.split('/');
+    const i = Number.parseInt(position, 10);
+    if (id === String(existing._id) && ['gallery', 'color'].includes(kind) &&
+        src === imageRef('@photo', id, kind, i, existing.photoRevision)) links.set(src, [kind, i]);
+  }
+  const refs = [...(patch.images || []), ...(patch.colors || []).map(c => c.image)].filter(isPhotoLink);
+  if (refs.some(src => !links.has(src))) throw stalePhoto();
+  if (refs.length) {
+    const raw = await Product.findById(existing._id).select('images colors.image photoRevision').maxTimeMS(8000).lean();
+    if (!raw || (raw.photoRevision || 1) !== existing.photoRevision) throw stalePhoto();
+    function resolve(src) {
+      if (!isPhotoLink(src)) return src;
+      const [kind, i] = links.get(src);
+      const original = kind === 'gallery' ? raw.images[i] : raw.colors[i]?.image;
+      if (!/^data:image\//i.test(original || '')) throw stalePhoto();
+      return cleanImageSource(original);
+    }
+    if (patch.images) patch.images = patch.images.map(resolve);
+    if (patch.colors) patch.colors = patch.colors.map(c => ({ ...c, image: resolve(c.image) }));
+  }
+  patch.photoRevision = Math.max(Date.now(), existing.photoRevision + 1);
+  return patch;
+}
+
 app.get('/admin/api/products', async (req, res) => {
   try {
     const {
@@ -1571,16 +1636,13 @@ app.get('/admin/api/products', async (req, res) => {
     } = parsePagination(req.query, 200);
 
     const [products, total] = await Promise.all([
-      Product.find()
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit),
-
-      Product.countDocuments()
+      Product.aggregate([{ $sort: { createdAt: -1, _id: -1 } }, { $skip: skip },
+        { $limit: limit }, compactProduct]).option({ maxTimeMS: 8000 }),
+      Product.countDocuments().maxTimeMS(8000)
     ]);
 
     res.json({
-      products: products.map(productToPublic),
+      products: products.map(adminProduct),
       total,
       page,
       limit
@@ -1605,15 +1667,15 @@ app.post(
   requireSameOrigin,
   async (req, res) => {
     try {
-      const product = new Product(
-        sanitizeProductPayload(req.body)
-      );
+      const payload = sanitizeProductPayload(req.body);
+      if (payload.images.some(isPhotoLink) || payload.colors.some(c => isPhotoLink(c.image))) {
+        throw new Error('Upload original photos for a new product.');
+      }
+      const product = new Product(payload);
 
       await product.save();
 
-      res.status(201).json(
-        productToPublic(product)
-      );
+      res.status(201).json(createdProduct(product));
 
     } catch (error) {
       res.status(400).json({
@@ -1702,10 +1764,10 @@ app.patch(
           },
 
           {
-            new: true,
-            runValidators: true
+            new: true, maxTimeMS: 8000,
+            runValidators: true, projection: compactProduct.$project
           }
-        );
+        ).lean();
 
       if (!updated) {
         return res.status(404).json({
@@ -1713,7 +1775,7 @@ app.patch(
         });
       }
 
-      res.json(productToPublic(updated));
+      res.json(adminProduct(updated));
 
     } catch (error) {
       console.error(
@@ -1741,8 +1803,10 @@ app.put(
     }
 
     try {
-      const existing =
-        await Product.findById(req.params.id).lean();
+      const [row] = await Product.aggregate([
+        { $match: { _id: new mongoose.Types.ObjectId(req.params.id) } }, compactProduct
+      ]).option({ maxTimeMS: 8000 });
+      const existing = row && adminProduct(row);
 
       if (!existing) {
         return res.status(404).json({
@@ -1751,6 +1815,9 @@ app.put(
       }
 
       const incoming = { ...req.body };
+      if (incoming.photoRevision != null && incoming.photoRevision !== existing.photoRevision) {
+        throw stalePhoto();
+      }
 
       if (
         !Object.prototype.hasOwnProperty.call(
@@ -1773,7 +1840,6 @@ app.put(
 
       const payload =
         sanitizeProductPayload(incoming);
-      payload.photoRevision = Date.now();
 
       const activeOrders = await Order.find({
         productId: req.params.id,
@@ -1787,7 +1853,7 @@ app.put(
 
       }).select(
         'size colorIndex colorName'
-      ).lean();
+      ).maxTimeMS(8000).lean();
 
       for (const order of activeOrders) {
         if (
@@ -1828,26 +1894,14 @@ app.put(
         }
       }
 
-      const updated =
-        await Product.findByIdAndUpdate(
-          req.params.id,
-
-          { $set: payload },
-
-          {
-            new: true,
-            runValidators: true,
-            overwrite: false
-          }
-        );
-
-      if (!updated) {
-        return res.status(404).json({
-          error: 'Product not found.'
-        });
-      }
-
-      res.json(productToPublic(updated));
+      const patch = await productChanges(existing, payload);
+      const updated = await Product.findOneAndUpdate(
+        { _id: existing._id, photoRevision: row.photoRevision ?? { $exists: false } },
+        { $set: patch },
+        { new: true, maxTimeMS: 8000, runValidators: true, projection: compactProduct.$project }
+      ).lean();
+      if (!updated) throw stalePhoto();
+      res.json(adminProduct(updated));
 
     } catch (error) {
       const code =
